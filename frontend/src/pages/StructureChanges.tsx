@@ -138,8 +138,8 @@ function Card({ c, onChanged }: { c: StructureChange; onChanged: () => void }) {
       {c.decided_by_username && <p className="muted">{t("sc.decidedBy", { name: c.decided_by_username })}{c.decision_note ? ` — ${c.decision_note}` : ""}</p>}
       <ErrorNotice error={error} />
       <div className="row">
-        {c.status === "draft" && mine && can("org.structure_propose") && <button onClick={() => void post("submit")} disabled={problems.length > 0}>{t("sc.submit")}</button>}
-        {c.status === "submitted" && can("org.structure_approve") && !mine && (
+        {c.status === "draft" && (mine || can("system.full_access")) && can("org.structure_propose") && <button onClick={() => void post("submit")} disabled={problems.length > 0}>{t("sc.submit")}</button>}
+        {c.status === "submitted" && can("org.structure_approve") && (!mine || can("system.full_access")) && (
           <>
             <button onClick={() => { if (window.confirm(t("sc.confirmApprove"))) void post("approve"); }}>{t("sc.approve")}</button>
             <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("sc.rejectReason")} aria-label={t("sc.rejectReason")} maxLength={500} />

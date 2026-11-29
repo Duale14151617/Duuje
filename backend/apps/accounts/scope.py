@@ -108,6 +108,16 @@ def has_full_access(user):
     return FULL_ACCESS in permission_codes(user)
 
 
+def owner_override_allowed(user, check, request=None, entity_type="", entity_id=""):
+    """True for the super administrator (system.full_access) where a rule reserves an action to its owner (the submitter of a report,
+    the proposer of a change). Nobody else. Every use is written to the audit log."""
+    if not has_full_access(user):
+        return False
+    from apps.audit.services import record
+    record("owner_override.used", request=request, actor=user, entity_type=entity_type, entity_id=entity_id, metadata={"check": check})
+    return True
+
+
 def self_approval_allowed(user, check, request=None, entity_type="", entity_id=""):
     """True only for the super administrator (system.full_access), who alone may approve, verify or count their own work.
     Every use is written to the audit log. Nobody else, including the headquarters administrator, can ever pass a

@@ -18,9 +18,15 @@ class FeatureDisabled(APIException):
     default_code = "feature_disabled"
 
 
-def require_enabled():
-    if not settings.INTEGRATIONS_ENABLED:
-        raise FeatureDisabled()
+def require_enabled(user=None):
+    """The switch turns the module off for everyone except the super administrator (system.full_access), who reaches every module."""
+    if settings.INTEGRATIONS_ENABLED:
+        return
+    if user is not None:
+        from apps.accounts import scope
+        if scope.has_full_access(user):
+            return
+    raise FeatureDisabled()
 
 
 def hash_key(full_key):

@@ -1,4 +1,4 @@
-"""Fitness for duty and restricted medical records."""
+"""Fitness for duty and restricted medical records. Synthetic data only."""
 from datetime import date, timedelta
 
 from apps.audit.models import AuditEvent
@@ -158,3 +158,48 @@ class SuperAdministratorSeesEverythingTests(MedicalBase):
         self.assertEqual(d.status_code, 200, d.content)
         h = self.sa.get(F + "history/", {"personnel": str(self.p1.pk)}).json()
         self.assertEqual(h["results"][0]["details"], SECRET)
+
+    def test_a_large_unit_is_reported_as_cut_off_instead_of_silently_hidden(self):
+        from unittest import mock
+        self.add()
+        with mock.patch("apps.medical.views.MAX_PEOPLE", 1):
+            d = self.table(c=self.sa)
+        self.assertTrue(d["truncated"])
+        self.assertGreaterEqual(d["total"], 2)
+        self.assertFalse(self.table(c=self.sa)["truncated"])
+
+
+class PersonTimelineTests(MedicalBase):
+    """The person's timeline mixes areas: each is included only if the reader may see it, and fitness shows no restriction or detail."""
+
+    def timeline(self, client, person=None):
+        r = client.get(f"/api/v1/personnel/{(person or self.p1).pk}/timeline/")
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_a_commander_sees_fitness_status_but_never_the_restriction_or_details(self):
+        self.add()
+        t = self.timeline(self.cmdr)
+        fit = [i for i in t["results"] if i["kind"] == "fitness"]
+        self.assertEqual([i["state"] for i in fit], ["limited"])
+        self.assertTrue(t["sources"]["fitness"])
+        text = str(t)
+        self.assertNotIn(SECRET, text)
+        self.assertNotIn("No night duty", text)
+
+    def test_a_reader_without_fitness_rights_gets_no_fitness_items(self):
+        self.add()
+        reader = self.client_for(self.make_user("tl.reader", "reporting_officer", unit="BARI-ARMY-A"))
+        t = self.timeline(reader)
+        self.assertFalse(t["sources"]["fitness"])
+        self.assertEqual([i for i in t["results"] if i["kind"] == "fitness"], [])
+
+    def test_a_reader_from_another_unit_cannot_open_it(self):
+        r = self.other.get(f"/api/v1/personnel/{self.p1.pk}/timeline/")
+        self.assertIn(r.status_code, (403, 404))
+
+    def test_a_corrected_entry_shows_only_the_correction(self):
+        first = self.add().json()["id"]
+        self.add(corrects=first, fitness_status="fit")
+        states = [i["state"] for i in self.timeline(self.doc)["results"] if i["kind"] == "fitness"]
+        self.assertEqual(states, ["fit"])

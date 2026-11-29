@@ -27,7 +27,7 @@ from apps.personnel.services import NOT_SERVING
 from .models import MedicalEntry
 
 STATUSES = [s.value for s in MedicalEntry.Fitness]
-MAX_PEOPLE = 1000
+MAX_PEOPLE = 5000  # one screen of one unit; when a unit is larger the answer says so (`truncated`) instead of silently cutting people off
 MAX_REVIEW_YEARS = 3
 
 
@@ -60,8 +60,10 @@ class FitnessViewSet(viewsets.ViewSet):
         if unit is None or not scope.can(request.user, "fitness.view", unit=unit):
             raise field_error("org_unit", "out_of_scope", "That unit is outside your scope.")
         q = scope.unit_scope_q(request.user, "fitness.view", "org_unit__")
-        people = list(Personnel.objects.filter(q, org_unit__path__startswith=unit.path).exclude(status__in=NOT_SERVING)
-                      .select_related("rank").order_by("full_name").distinct()[:MAX_PEOPLE])
+        everyone = (Personnel.objects.filter(q, org_unit__path__startswith=unit.path).exclude(status__in=NOT_SERVING)
+                    .select_related("rank").order_by("full_name").distinct())
+        total = everyone.count()
+        people = list(everyone[:MAX_PEOPLE])
         by_person = {}
         for e in MedicalEntry.objects.filter(personnel_id__in=[p.pk for p in people]).order_by("-recorded_at", "-id"):
             by_person.setdefault(e.personnel_id, []).append(e)
@@ -82,7 +84,7 @@ class FitnessViewSet(viewsets.ViewSet):
                          "overdue": overdue, "restriction": _dec(cur.restriction_enc) if cur else "",
                          "assessed_at": cur.recorded_at.isoformat() if cur else None})
         record_read(request, "fitness.read", entity_type="fitness", org_unit=unit, count=len(rows))
-        return Response({"org_unit": str(unit.pk), "counts": counts, "results": rows})
+        return Response({"org_unit": str(unit.pk), "counts": counts, "results": rows, "total": total, "truncated": total > len(people)})
 
     @action(detail=False, methods=["get"])
     def history(self, request):

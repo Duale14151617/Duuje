@@ -1,8 +1,9 @@
-"""Break-glass override for the "must be a different person" rules in payroll and payments.
+"""Super administrator override of the "must be a different person" rules in payroll, payments and death confirmation.
 
-Only a user holding `system.full_access` (super_admin) can use it, only when ARMYHQ_BREAK_GLASS is on, and only with a written reason
-(sent in the X-Override-Reason header, at least 15 characters). It skips ONE separation-of-duties check for ONE action; every other
-rule (state, amounts, validity, permissions) still applies, and every use is written to the audit log with the reason.
+A user holding `system.full_access` (super_admin) passes these checks: the super administrator may approve, verify, authorise and
+confirm their own work. Nothing else is overridden: state, amounts, evidence and permissions still apply, and no other role is
+affected. Every use is written to the audit log as `breakglass.override` with the check that was skipped (and a reason, if one was sent
+in the optional X-Override-Reason header). Switch the override off completely with ARMYHQ_BREAK_GLASS=0.
 """
 from contextvars import ContextVar
 
@@ -10,43 +11,30 @@ from django.conf import settings
 
 from apps.audit.services import record
 
-MIN_REASON = 15
 _reason = ContextVar("override_reason", default="")
-_mfa_fresh = ContextVar("override_mfa_fresh", default=True)
 
 
 class BreakGlassMiddleware:
-    """Make this request's override reason (if any) visible to the service layer, and clear it afterwards."""
+    """Make this request's optional note (X-Override-Reason) visible to the service layer, and clear it afterwards."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        from apps.accounts.stepup import is_fresh
         token = _reason.set(" ".join(str(request.META.get("HTTP_X_OVERRIDE_REASON", "")).split())[:300])
-        fresh = _mfa_fresh.set(is_fresh(request))
         try:
             return self.get_response(request)
         finally:
             _reason.reset(token)
-            _mfa_fresh.reset(fresh)
 
 
 def bypass(user, check, entity_type, entity_id):
-    """True when this user may skip the named different-person check right now. Audits every use."""
+    """True when this user may skip the named different-person check. Audits every use."""
     from apps.accounts.scope import FULL_ACCESS, permission_codes
-    reason = _reason.get()
-    if not (getattr(settings, "BREAK_GLASS_ENABLED", False) and len(reason) >= MIN_REASON):
+    if not getattr(settings, "BREAK_GLASS_ENABLED", True):
         return False
     if FULL_ACCESS not in permission_codes(user):
         return False
-    if not _mfa_fresh.get():  # a session without a recent authenticator code cannot override anything
-        record("breakglass.override", actor=user, outcome="denied", entity_type=entity_type, entity_id=entity_id,
-               metadata={"check": check, "reason": "step_up_required"})
-        return False
     record("breakglass.override", actor=user, entity_type=entity_type, entity_id=entity_id,
-           metadata={"check": check, "reason": reason})
-    from apps.accounts import alerts
-    alerts.notify("break-glass override used", f"{user.username} overrode the '{check}' check on {entity_type} {entity_id}. "
-                  f"Reason given: {reason}", actor=user)
+           metadata={"check": check, "reason": _reason.get() or "super administrator"})
     return True

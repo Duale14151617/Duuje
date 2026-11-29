@@ -39,7 +39,7 @@ class IntegrationClientViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
     }
 
     def create(self, request, *args, **kwargs):
-        services.require_enabled()
+        services.require_enabled(request.user)
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -50,7 +50,7 @@ class IntegrationClientViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return Response({**data, "key": full_key, "key_notice": "shown_once"}, status=201)
 
     def partial_update(self, request, *args, **kwargs):
-        services.require_enabled()
+        services.require_enabled(request.user)
         return super().partial_update(request, *args, **kwargs)
 
     @transaction.atomic
@@ -61,7 +61,7 @@ class IntegrationClientViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
 
     @action(detail=True, methods=["post"])
     def rotate(self, request, pk=None):
-        services.require_enabled()
+        services.require_enabled(request.user)
         client = self.get_object()
         if client.unusable_reason() == "key_revoked":
             raise PermissionDenied("A revoked client cannot be rotated.", code="client_revoked")

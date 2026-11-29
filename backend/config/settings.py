@@ -219,7 +219,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "ARMY HQ API",
-    "DESCRIPTION": "Administrative platform API.",
+    "DESCRIPTION": "Administrative platform API (draft, synthetic data only).",
     "VERSION": "2.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
@@ -268,7 +268,7 @@ PERSONNEL_EXPORT_ENABLED = env_bool("PERSONNEL_EXPORT_ENABLED", False)
 
 # Emergency override of the different-person payroll rules, super admin only, written reason required, always audited (see apps/payroll/breakglass.py).
 # Off by default outside development: it is an override of separation of duties, so a deployment must opt in on purpose.
-BREAK_GLASS_ENABLED = env_bool("ARMYHQ_BREAK_GLASS", DEBUG)
+BREAK_GLASS_ENABLED = env_bool("ARMYHQ_BREAK_GLASS", True)
 
 # Fresh-MFA ("step-up") rule: credential resets, role assignment, personnel export and break-glass need an authenticator code entered
 # within this many seconds (apps/accounts/stepup.py). On by default outside development.

@@ -201,7 +201,7 @@ fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem; 
 .topbar { transition: background-color .2s; }
 body, .card, .item, .nav, .sidebar, .scope-strip { transition: background-color .2s, color .2s, border-color .2s; }
 
-/* preview banner, hero, dashboard */
+/* preview banner, hero, dashboard (ported from the preview build) */
 .preview-banner { background: var(--amber-bg); color: var(--amber); padding: .35rem 1rem; font-size: .8125rem; text-align: center;
   border-bottom: 1px solid var(--line); }
 .muted.small { font-size: .8125rem; margin-top: 1rem; }
@@ -963,8 +963,11 @@ dialog.stepup::backdrop { background: rgba(13, 21, 34, .6); }
 .map-place-1 { font-size: .85rem; font-weight: 600; }
 .maplibregl-popup-content { color: #14263D; font-size: .85rem; }
 
-/* ---- profile picture: round avatar, header link to the account page, account page heading ---- */
-.avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--paper); box-shadow: 0 0 0 1px rgba(198,161,91,.7); }
-.topbar .avatar-link { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; line-height: 0; }
-.topbar .avatar-link:hover .avatar { box-shadow: 0 0 0 2px var(--gold-light); }
-.account-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+/* Breadcrumb trail above deep pages */
+.crumbs { margin: 0 0 .75rem; font-size: .9rem; }
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; }
+.crumbs li + li::before { content: "›"; margin-right: .25rem; color: var(--muted, #777); }
+.crumbs a { text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs [aria-current="page"] { color: var(--muted, #777); }
+@media print { .crumbs { display: none; } }

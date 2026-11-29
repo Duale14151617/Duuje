@@ -1,3 +1,4 @@
+import { SavedViews } from "../components/SavedViews";
 import { useMemo, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useFetch } from "../api/useFetch";
@@ -109,6 +110,8 @@ function Requests() {
 
       <section className="card" aria-label={t("lv.tab.requests")}>
         <h3>{t("lv.tab.requests")}</h3>
+        <SavedViews pageKey="leave" hasFilters={onlyMine || !!status} current={{ onlyMine, status }}
+          apply={(v) => { setOnlyMine(Boolean(v.onlyMine)); setStatus(String(v.status ?? "")); }} />
         <div className="row">
           <Field label={t("lv.status")}>
             <select value={status} onChange={(e) => setStatus(e.target.value)}>

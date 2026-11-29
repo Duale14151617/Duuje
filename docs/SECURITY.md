@@ -59,11 +59,22 @@ page-size cap; migrations match models, are non-destructive and reversible; real
 
 Version 2.0 additions are reviewed separately in `docs/SECURITY_REVIEW_v2.0.md`.
 
-## Break-glass override (payroll and payments)
+## Super administrator override (payroll, payments and death confirmation)
 
-The "must be a different person" rules (profile, run, payment, arrears, survivor and pay-decision approvals) can be skipped for ONE action
-by a user holding `system.full_access` (super administrator), and only with a written reason of at least 15 characters (header
-`X-Override-Reason`; the screen asks for it after a rule refuses the action). Every use is written to the audit log as
-`breakglass.override` with the check that was skipped and the reason. Nothing else is overridden: state, amounts and permissions still apply.
+The "must be a different person" rules (profile, run, payment, arrears, survivor, pay-decision approvals and death confirmation) do not
+apply to a user holding `system.full_access` (the super administrator): they may approve, verify, authorise and confirm their own work.
+Nothing else is overridden: state, amounts, evidence and permissions still apply, and no other role is affected. Every use is written
+to the audit log as `breakglass.override` with the check that was skipped (and a note, if one was sent in the optional
+`X-Override-Reason` header). Review those events regularly.
 
-Switch it off with `ARMYHQ_BREAK_GLASS=0` (default: on). Review the `breakglass.override` events after any emergency use.
+Switch the override off completely with `ARMYHQ_BREAK_GLASS=0` (default: on); the different-person rules then apply to everyone.
+
+
+## Super administrator reach
+The super administrator role is every permission in the catalogue plus `system.full_access`, re-synced on each deploy by `seed_reference_data`. It reaches every unit including restricted ones, every module even where a switch is off (exports, integrations), and every record: it can see, change and control all of it, including other administrators' accounts and the roles and pictures of everyone.
+
+Where a rule reserves an action to its owner or to "a different person", the super administrator passes it, and each use is written to the audit log: `owner_override.used` (editing or submitting another person's report, submitting or withdrawing another person's proposal), `self_approval.used` (approving its own leave, inventory, equipment, vehicle, organisation or report work) and `breakglass.override` (the payroll, payment and death-confirmation rules above).
+
+`accounts/tests/test_super_admin_full_access.py` keeps this true as features are added: the role must hold every catalogue permission, no code may check a permission that does not exist, and every action of every view that declares a permission map must let the super administrator in.
+
+What it deliberately cannot do, because these protect the whole system rather than limit one role: edit or delete the audit log, edit or delete append-only records (corrections add a new entry), sign in without two-step verification, read a stored password, or act without leaving a trace.

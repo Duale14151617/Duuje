@@ -57,7 +57,7 @@ def self_review(user, sub):
 def capabilities(user, sub):
     """What this user could do right now (for the UI). The server re-checks on every action."""
     unit = sub.org_unit
-    owner = sub.submitter_id == user.pk
+    owner = sub.submitter_id == user.pk or scope.has_full_access(user)  # the super administrator may act on anyone's report
     can_submit_scope = scope.can(user, "reports.submit", unit=unit)
     can_review_scope = scope.can(user, "reports.review", unit=unit) and not self_review(user, sub)
     return {
@@ -105,7 +105,8 @@ def perform_transition(request, sub, action, expected_version, comment=""):
         raise VersionConflict()
     if sub.status not in allowed_from:
         raise InvalidTransition()
-    if action in OWNER_ACTIONS and sub.submitter_id != user.pk:
+    if action in OWNER_ACTIONS and sub.submitter_id != user.pk and not scope.owner_override_allowed(
+            user, f"report_{action}", request=request, entity_type="submission", entity_id=sub.pk):
         record(f"report.{action}", request=request, outcome="denied", entity_type="submission", entity_id=sub.pk,
                metadata={"reason": "not_owner"})
         raise PermissionDenied("Only the submitter can do this.", code="not_owner")

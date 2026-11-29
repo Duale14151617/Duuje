@@ -363,7 +363,8 @@ def _no_batch(req):
 
 def _withdraw(req, actor, request, expected):
     req = _locked(req)
-    if req.proposed_by_id != actor.pk:
+    if req.proposed_by_id != actor.pk and not scope.owner_override_allowed(
+            actor, "change_request_withdraw", request=request, entity_type="change_request", entity_id=req.pk):
         raise PermissionDenied("Only the proposer can withdraw a request.", code="not_proposer")
     if req.status != S.PENDING:
         raise InvalidState()

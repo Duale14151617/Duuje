@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client";
+import { PasswordStrength } from "../components/PasswordStrength";
 import { ErrorNotice, Field, Notice } from "../components/ui";
 import { useI18n } from "../i18n";
 import { ThemeToggle } from "../theme/ThemeToggle";
@@ -56,6 +57,7 @@ export function ResetPassword() {
             <Field label={t("reset.new")}>
               <input type="password" value={f.new_password} autoComplete="new-password" minLength={12} onChange={(e) => setF({ ...f, new_password: e.target.value })} required />
             </Field>
+            <PasswordStrength password={f.new_password} />
             {needOtp && (
               <>
                 <Notice>{t("reset.otpHint")}</Notice>

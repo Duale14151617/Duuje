@@ -13,6 +13,9 @@ import { AttendanceTab, HistoryTimeline, ServiceRecordTab, TrainingTab } from ".
 import { statusTone } from "../components/status";
 import { ExportPdfButton } from "../components/ExportPdfButton";
 import { PersonnelProfile } from "../components/PersonnelProfile";
+import { useCrumbTitle } from "../components/Breadcrumbs";
+import { PersonTimeline } from "../components/PersonTimeline";
+import { SavedViews } from "../components/SavedViews";
 import { AppointmentsPanel } from "../components/AppointmentsPanel";
 import { DeathPanel } from "../components/DeathPanel";
 import { ReportingLine } from "../components/ReportingLine";
@@ -99,6 +102,9 @@ export function PersonnelList() {
         {can("personnel.import") && <Link className="btn secondary" to="/personnel/import">{t("pers.import")}</Link>}
         {can("personnel.manage") && <Link className="btn secondary" to="/personnel/reporting-lines">{t("replines.title")}</Link>}
       </>} />
+      <SavedViews pageKey="personnel" restore={!params.toString()} hasFilters={filtered}
+        current={{ q, status, unit, noSup, dept }}
+        apply={(v) => { setQ(String(v.q ?? "")); setStatus(String(v.status ?? "")); setUnit(String(v.unit ?? "")); setUnitLabel(""); setNoSup(Boolean(v.noSup)); setDept(String(v.dept ?? "")); setPage(1); }} />
       <FilterBar
         search={{ value: q, label: t("pers.search"), onChange: (v) => { setQ(v); setPage(1); } }}
         filters={[{ id: "status", label: t("pers.status"), value: status, onChange: (v) => { setStatus(v); setPage(1); },
@@ -294,7 +300,7 @@ function ChangeForm({ person, mode, onDone }: { person: Person; mode: Exclude<Mo
   );
 }
 
-type ProfileTab = "personal" | "service" | "assignments" | "attendance" | "training" | "admin";
+type ProfileTab = "personal" | "service" | "timeline" | "assignments" | "attendance" | "training" | "admin";
 
 export function PersonnelDetail() {
   const { id = "" } = useParams();
@@ -307,11 +313,13 @@ export function PersonnelDetail() {
   const [photoV, setPhotoV] = useState(0);
   const [photoBroken, setPhotoBroken] = useState(false);
   const p = person.data;
+  useCrumbTitle(p?.full_name);
   const done = () => { setMode(null); person.reload(); history.reload(); };
 
   const tabs: { id: ProfileTab; label: string; icon: IconName }[] = [
     { id: "personal", label: t("pf.tab.personal"), icon: "user" },
     { id: "service", label: t("pf.tab.service"), icon: "award" },
+    { id: "timeline", label: t("pf.tab.timeline"), icon: "list" },
     { id: "assignments", label: t("pf.tab.assignments"), icon: "briefcase" },
     ...(can("attendance.view") ? [{ id: "attendance" as const, label: t("pf.tab.attendance"), icon: "calendar" as const }] : []),
     ...(can("training.view") ? [{ id: "training" as const, label: t("pf.tab.training"), icon: "cap" as const }] : []),
@@ -382,6 +390,7 @@ export function PersonnelDetail() {
             <ErrorNotice error={history.error} />
             <ServiceRecordTab person={p} history={history.data ?? []} canManage={can("personnel.manage")} />
           </TabPanel>
+          <TabPanel id="timeline" idPrefix="pf" active={tab === "timeline"}>{tab === "timeline" && <PersonTimeline personId={p.id} />}</TabPanel>
           <TabPanel id="assignments" idPrefix="pf" active={tab === "assignments"}>
             <AppointmentsPanel person={p} />
             <ReportingLine person={p} canManage={can("personnel.manage") && p.status !== "died"} onChanged={done} />

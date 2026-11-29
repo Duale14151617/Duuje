@@ -404,7 +404,8 @@ class StructureChangeViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, m
         obj = self.get_object()
         expected = require_version(request.data)
         self._require_status(obj, StructureChange.Status.DRAFT)
-        if obj.proposed_by_id != request.user.pk:
+        if obj.proposed_by_id != request.user.pk and not scope.owner_override_allowed(
+                request.user, "structure_change_submit", request=request, entity_type="structure_change", entity_id=obj.pk):
             raise PermissionDenied("Only the proposer can submit.", code="not_proposer")
         impact = structure_changes.evaluate(obj.operations)
         if impact["errors"]:

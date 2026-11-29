@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import mixins, viewsets
@@ -161,7 +161,7 @@ class PersonnelViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     permission_classes = [ScopedPermission]
     permission_map = {
         "list": (VIEW, "any"), "retrieve": (VIEW, "unit"),
-        "history": (VIEW, "unit"),
+        "history": (VIEW, "unit"), "timeline": (VIEW, "unit"),
         "photo": (VIEW, "unit"), "supervisor_candidates": ("personnel.manage", "unit"),
         "reporting_lines": ("personnel.manage", "any"), "photo_upload": ("personnel.manage", "unit"),
         "profile": ("personnel.manage", "unit"),
@@ -291,6 +291,52 @@ class PersonnelViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
         person = self.get_object()
         _audit_team_read(request, person, "history")
         return Response(HistorySerializer(person.history.all(), many=True).data)
+
+    @action(detail=True, methods=["get"])
+    def timeline(self, request, pk=None):
+        """One dated list of this person's service, newest first: rank, posting, status and department changes, command
+        appointments, and (each only if the reader may see that area for this unit, or it is their own record) leave, training and
+        fitness. Fitness shows the status and review date only, never the duty restriction or any medical detail. Disciplinary
+        records are never included."""
+        from apps.leave.models import LeaveRequest
+        from apps.medical.models import MedicalEntry
+        from apps.training.models import TrainingRecord
+        person = self.get_object()
+        _audit_team_read(request, person, "timeline")
+        user, unit = request.user, person.org_unit
+        own = person.account_id == user.pk
+        may = {"leave": own or scope.can(user, "leave.view", unit=unit),
+               "training": own or scope.can(user, "training.view", unit=unit),
+               "fitness": scope.can(user, "fitness.view", unit=unit)}
+        items = []
+
+        def add(item_id, kind, day, label=None, **extra):
+            items.append({"id": f"{kind}-{item_id}", "kind": kind, "date": day.isoformat() if day else None, "label": label, "until": None,
+                          "state": "", "old": "", "new": "", "detail": "", **extra})
+
+        kinds = {"rank": "rank", "org_unit": "posting", "status": "status", "department": "department"}
+        for h in person.history.all()[:300]:
+            add(h.pk, kinds.get(h.field, h.field), h.effective_date, old=h.old_label, new=h.new_label, detail=h.reason)
+        for a in person.appointments.select_related("appointment_type", "org_unit").all()[:100]:
+            title = {"name_en": f"{a.appointment_type.name_en} · {a.org_unit.name_en}",
+                     "name_so": f"{a.appointment_type.name_so or a.appointment_type.name_en} · {a.org_unit.name_so or a.org_unit.name_en}"}
+            add(a.pk, "appointment", a.effective_from, title, until=a.effective_to.isoformat() if a.effective_to else None,
+                state="ended" if a.effective_to else "current", detail=a.end_reason)
+        if may["leave"]:
+            for r in LeaveRequest.objects.filter(personnel=person, status__in=("approved", "pending")).select_related("leave_type")[:100]:
+                add(r.pk, "leave", r.start_date, {"name_en": r.leave_type.name_en, "name_so": r.leave_type.name_so or r.leave_type.name_en},
+                    until=r.end_date.isoformat(), state=r.status)
+        if may["training"]:
+            for t in TrainingRecord.objects.filter(personnel=person).select_related("course")[:100]:
+                add(t.pk, "training", t.start_date, {"name_en": t.course.name_en, "name_so": t.course.name_so or t.course.name_en},
+                    until=(t.completed_on or t.end_date).isoformat() if (t.completed_on or t.end_date) else None, state=t.status)
+        if may["fitness"]:
+            corrected = MedicalEntry.objects.filter(corrects=OuterRef("pk"))
+            for e in MedicalEntry.objects.filter(personnel=person).exclude(Exists(corrected)).order_by("-recorded_at")[:50]:
+                add(e.pk, "fitness", e.recorded_at.date(), state=e.fitness_status, until=e.review_due.isoformat() if e.review_due else None)
+            record("personnel.timeline_fitness", request=request, entity_type="personnel", entity_id=person.pk)
+        items.sort(key=lambda i: (i["date"] or "", i["kind"]), reverse=True)
+        return Response({"results": items, "sources": may})
 
     # --- command appointments (separate from rank, assignment and application role) --------------------------
     @action(detail=False, methods=["get"], url_path="appointment-types")
@@ -703,7 +749,7 @@ class PersonnelViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     # --- controlled export ---------------------------------------------------
     @action(detail=False, methods=["get"], content_negotiation_class=IgnoreNegotiation, throttle_scope="bulk")
     def export(self, request):
-        if not settings.PERSONNEL_EXPORT_ENABLED:
+        if not settings.PERSONNEL_EXPORT_ENABLED and not scope.has_full_access(request.user):  # the super administrator reaches every module
             record("personnel.export", request=request, outcome="denied", entity_type="personnel",
                    metadata={"reason": "export_disabled"})
             raise PermissionDenied("Exports are not enabled.", code="export_disabled")

@@ -206,7 +206,7 @@ function BatchCard({ batch, items, onChanged }: { batch: string; items: ChangeRe
               <button className="secondary" onClick={() => void act("reject", openItems.length)}>{t("cr.rejectAll")}</button>
             </>
           )}
-          {mine && pending.length === openItems.length && <button className="secondary" onClick={() => void act("withdraw", pending.length)}>{t("cr.withdrawAll")}</button>}
+          {(mine || can("system.full_access")) && pending.length === openItems.length && <button className="secondary" onClick={() => void act("withdraw", pending.length)}>{t("cr.withdrawAll")}</button>}
         </div>
       )}
     </div>
@@ -248,7 +248,7 @@ function Row({ r, onChanged }: { r: ChangeRequest; onChanged: () => void }) {
               <button className="secondary" onClick={() => void act("reject")}>{t("cr.reject")}</button>
             </>
           )}
-          {mine && r.status === "pending" && <button className="secondary" onClick={() => void act("withdraw")}>{t("cr.withdraw")}</button>}
+          {(mine || can("system.full_access")) && r.status === "pending" && <button className="secondary" onClick={() => void act("withdraw")}>{t("cr.withdraw")}</button>}
         </div>
       )}
     </div>

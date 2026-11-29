@@ -361,3 +361,20 @@ class ConfigTests(WorkflowBase):
         self.assertEqual(ok.status_code, 200)
         stale = adm.patch(url, {"name_so": "Kale", "version": t.version}, format="json")
         self.assertEqual((stale.status_code, stale.data["code"]), (409, "version_conflict"))
+
+
+class SuperAdminOwnerOverrideTests(WorkflowBase):
+    def test_super_admin_can_edit_and_submit_anyones_draft_and_it_is_audited(self):
+        draft = self.new(self.officer()).data
+        boss = self.who("boss", "super_admin", "HQ")
+        edited = boss.patch(f"{URL}{draft['id']}/", {"version": draft["version"], "title": "Corrected by the super administrator"}, format="json")
+        self.assertEqual(edited.status_code, 200, edited.content)
+        submitted = self.act(boss, edited.data, "submit")
+        self.assertEqual(submitted.status_code, 200, submitted.content)
+        self.assertEqual(Submission.objects.get(pk=draft["id"]).status, "submitted")
+        self.assertTrue(AuditEvent.objects.filter(action="owner_override.used", actor_username="boss").exists())
+
+    def test_another_officer_still_cannot_edit_someone_elses_draft(self):
+        draft = self.new(self.officer()).data
+        r = self.officer("o2").patch(f"{URL}{draft['id']}/", {"version": draft["version"], "title": "x"}, format="json")
+        self.assertEqual((r.status_code, r.data["code"]), (403, "not_owner"))

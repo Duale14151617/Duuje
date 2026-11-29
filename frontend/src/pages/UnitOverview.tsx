@@ -1,3 +1,4 @@
+import { useCrumbTitle } from "../components/Breadcrumbs";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -202,6 +203,7 @@ export function UnitOverview() {
   const { t, name, lang } = useI18n();
   const [tab, setTab] = useState<Tab>("overview");
   const res = useFetch<UnitProfile>(id ? `/organization/units/${id}/profile/` : null);
+  useCrumbTitle(res.data ? name(res.data.unit) : null);
   if (res.loading && !res.data) return <Loading />;
   if (res.error || !res.data) return <ErrorNotice error={res.error} />;
   const o = res.data;

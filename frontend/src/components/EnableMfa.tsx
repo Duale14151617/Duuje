@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n";
 import { BackupCodesPanel } from "./BackupCodesPanel";
+import { QrCode } from "./QrCode";
 import { ErrorNotice, Field, Notice } from "./ui";
 
 /** Account page: any signed-in user can turn on two-step sign-in (authenticator app). Optional for ordinary roles,
@@ -46,6 +47,8 @@ export function EnableMfa() {
         <form onSubmit={(e) => void confirm(e)}>
           <Notice>{t("mfa.enableSteps")}</Notice>
           <div className="card">
+            <QrCode text={setup.otpauth_uri} label={t("mfa.qrLabel")} />
+            <p className="muted small">{t("mfa.qrHint")}</p>
             <div className="muted">{t("enrol.secret")}</div>
             <div className="mono" style={{ wordBreak: "break-all" }}>{setup.secret}</div>
             <p className="mt-05"><a href={setup.otpauth_uri}>{t("mfa.openApp")}</a></p>

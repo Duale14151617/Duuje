@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { Assignment, Branch, Page, Person, Role, Unit, UserRow } from "../api/types";
 import { useFetch } from "../api/useFetch";
 import { useAuth } from "../auth/AuthContext";
+import { useCrumbTitle } from "../components/Breadcrumbs";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { DataTable, type Column } from "../components/DataTable";
 import { FilterBar } from "../components/FilterBar";
@@ -211,6 +212,7 @@ export function UserDetail() {
   const { t, lang, name } = useI18n();
   const { can } = useAuth();
   const user = useFetch<UserRow>(`/users/${id}/`);
+  useCrumbTitle(user.data?.full_name || user.data?.username);
   const assignments = useFetch<Assignment[]>(`/users/${id}/assignments/`);
   const roles = useFetch<Role[]>("/roles/");
   const units = useFetch<Page<Unit>>("/organization/units/", { page_size: 100 });

@@ -1,3 +1,4 @@
+import { useCrumbTitle } from "../components/Breadcrumbs";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fetchAll } from "../api/client";
@@ -160,6 +161,7 @@ export function ReportDetail() {
   const [comment, setComment] = useState("");
   const [error, setError] = useState<unknown>(null);
   const s = sub.data;
+  useCrumbTitle(s?.title);
 
   async function act(path: string) {
     if (!s) return;

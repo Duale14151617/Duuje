@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useFetch } from "../api/useFetch";
 import { useAuth } from "../auth/AuthContext";
 import { Chip, ErrorNotice, Field, Notice, PageHeader } from "../components/ui";
+import { SavedViews } from "../components/SavedViews";
 import { UnitPicker } from "../components/UnitPicker";
 import { useI18n, type Key } from "../i18n";
 import { formatDateTime, formatDay } from "../lib/format";
@@ -26,17 +27,20 @@ export function Fitness() {
   const [unit, setUnit] = useState("");
   const [state, setState] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const data = useFetch<{ counts: Record<string, number>; results: Row[] }>(unit ? "/fitness/" : null, { org_unit: unit, state: state || undefined });
+  const data = useFetch<{ counts: Record<string, number>; results: Row[]; total?: number; truncated?: boolean }>(unit ? "/fitness/" : null, { org_unit: unit, state: state || undefined });
   const day = (s: string) => formatDay(s, lang);
   return (
     <>
       <PageHeader title={t("ft.title")} subtitle={t("ft.subtitle")} />
       <section className="card">
+        <SavedViews pageKey="fitness" hasFilters={!!(unit || state)} current={{ unit, state }}
+          apply={(v) => { setUnit(String(v.unit ?? "")); setState(String(v.state ?? "")); setOpen(null); }} />
         <UnitPicker label={t("ft.unit")} value={unit} onChange={(id) => { setUnit(id); setOpen(null); }} />
         <ErrorNotice error={data.error} />
         {!unit && <p className="muted">{t("ft.pick")}</p>}
         {unit && data.data && (
           <>
+            {data.data.truncated && <Notice kind="warn">{t("ft.truncated", { shown: data.data.counts.fit + data.data.counts.limited + data.data.counts.unfit + data.data.counts.under_review + data.data.counts.unassessed, total: data.data.total ?? 0 })}</Notice>}
             <div className="row">
               {(["fit", "limited", "unfit", "under_review", "unassessed"] as const).map((s) => (
                 <Chip key={s} tone={TONE[s]}>{t(`ft.status.${s}` as Key)}: {data.data!.counts[s] ?? 0}</Chip>))}

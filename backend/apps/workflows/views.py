@@ -136,7 +136,8 @@ class SubmissionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
 
     def partial_update(self, request, *args, **kwargs):
         sub = self.get_object()
-        if sub.submitter_id != request.user.pk:
+        if sub.submitter_id != request.user.pk and not scope.owner_override_allowed(
+                request.user, "report_edit", request=request, entity_type="submission", entity_id=sub.pk):
             raise PermissionDenied("Only the submitter can edit.", code="not_owner")
         if sub.status not in svc.EDITABLE:
             raise svc.NotEditable()
@@ -213,7 +214,7 @@ class SummaryViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=["get"], content_negotiation_class=IgnoreNegotiation, throttle_scope="bulk")
     def export(self, request):
-        if not settings.REPORT_EXPORT_ENABLED:
+        if not settings.REPORT_EXPORT_ENABLED and not scope.has_full_access(request.user):  # the super administrator reaches every module
             record("report.summary_export", request=request, outcome="denied", entity_type="summary",
                    metadata={"reason": "export_disabled"})
             raise PermissionDenied("Exports are not enabled.", code="export_disabled")

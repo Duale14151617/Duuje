@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { PasswordStrength } from "../components/PasswordStrength";
 import { ErrorNotice, Field } from "../components/ui";
 import { useI18n } from "../i18n";
 
 export function ForcedPassword() {
-  const { reload, logout } = useAuth();
+  const { me, reload, logout } = useAuth();
   const { t } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -38,6 +39,7 @@ export function ForcedPassword() {
         <Field label={t("enrol.new")}>
           <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={12} required />
         </Field>
+        <PasswordStrength password={next} personal={[me?.username ?? "", ...(me?.full_name ?? "").split(/\s+/)]} />
         <div className="row">
           <button type="submit" disabled={busy}>{t("enrol.changePw")}</button>
           <button type="button" className="secondary" onClick={() => void logout()}>{t("common.signOut")}</button>

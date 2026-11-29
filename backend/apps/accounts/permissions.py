@@ -33,7 +33,9 @@ class ScopedPermission(IsFullyAuthenticated):
     """
 
     def _rule(self, view):
-        return getattr(view, "permission_map", {}).get(getattr(view, "action", None))
+        rules, action = getattr(view, "permission_map", {}), getattr(view, "action", None)
+        # A full update (PUT) needs exactly what a partial update (PATCH) needs; without this it was refused to everyone.
+        return rules.get(action) or (rules.get("partial_update") if action == "update" else None)
 
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
