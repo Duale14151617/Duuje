@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Navigation and dashboard consolidation.** Units, Personnel, Attendance & Roster, Reports and Logistics are one sidebar entry each with tabs inside; the dashboard's overlapping cards are merged into Action & Workload, Personnel & scope, Fleet & Logistics and Security & audit activity. No route, permission or data binding removed. See `docs/CHANGE_REPORT_nav_dashboard_consolidation.md`.
 - **QR code for two-step sign-in setup.** The setup screen now shows a QR code to scan with an authenticator app (the typed key and link remain). Built in (`lib/qr.ts`, no new package), verified by decoding generated codes with an independent decoder.
 - **Password strength meter** under every new-password field (change password, forced change, reset). Guidance only; the server still enforces the rules.
 - **Service timeline** tab on a person's record: rank, posting, status and department changes, command appointments and, where the reader may see them, leave, training and fitness, filterable by kind. Fitness shows status and review date only; disciplinary records are never included. New endpoint `GET /personnel/{id}/timeline/`.

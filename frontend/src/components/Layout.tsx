@@ -19,23 +19,25 @@ const SIDEBAR_KEY = "armyhq.sidebar";
 const GROUPS_KEY = "armyhq.navgroups"; // names of the sidebar sections the user has folded away
 
 type NavItem = { to: string; label: Key; icon: IconName; show: boolean; match?: string[]; go?: string };
+/** One tab of a hub. `match` lists every path that keeps the tab highlighted; `go` is where the tab opens when that differs from `to`. */
+type HubTab = { to: string; label: Key; show: boolean; match?: string[]; go?: string };
+type Hub = { id: string; navTo: string; label: Key; icon: IconName; tabs: HubTab[] };
 
-/** Pages that live as tabs inside one sidebar entry. Each tab keeps its own route and its own permission check. */
-const HUBS: { id: string; tabs: string[] }[] = [
-  { id: "ammunition", tabs: ["/ammunition", "/accountability", "/ammo-control"] },
-  { id: "weapons", tabs: ["/weapons", "/inventories", "/holdings"] },
-  { id: "vehicles", tabs: ["/vehicles", "/vehicle-log", "/equipment"] },
+/** A second row of tabs inside one logistics category. Each tab keeps its own route and its own permission check. */
+const SUB_HUBS: { id: string; label: Key; tabs: string[] }[] = [
+  { id: "ammunition", label: "nav.hub.ammunition", tabs: ["/ammunition", "/accountability", "/ammo-control"] },
+  { id: "weapons", label: "nav.hub.weapons", tabs: ["/weapons", "/inventories", "/holdings"] },
+  { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/equipment"] },
 ];
-const TAB_PATHS = HUBS.flatMap((h) => h.tabs);
 
-/** Which section each page sits in; sections with no visible page are not drawn. `title` is absent for the top block. */
+/** Which section each sidebar entry sits in; sections with no visible entry are not drawn. `title` is absent for the top block. */
 const NAV_SECTIONS: { key: string; title?: Key; to: string[] }[] = [
   { key: "top", to: ["/", "/notifications"] },
-  { key: "units", title: "nav.group.units", to: ["/organization", "/structure", "/structure-changes", "/units"] },
-  { key: "people", title: "nav.group.people", to: ["/my-record", "/personnel", "/search", "/change-requests", "/attendance", "/leave", "/promotion", "/fitness", "/credentials", "/personnel-report", "/training", "/ranks"] },
+  { key: "units", title: "nav.group.units", to: ["/units"] },
+  { key: "people", title: "nav.group.people", to: ["/my-record", "/personnel", "/attendance", "/training", "/ranks"] },
   { key: "pay", title: "nav.group.pay", to: ["/payroll", "/survivors"] },
-  { key: "reporting", title: "nav.group.reporting", to: ["/reports", "/summary", "/schedules", "/due-soon", "/analytics", "/tasks"] },
-  { key: "logistics", title: "nav.group.logistics", to: ["/logistics", "/ammunition", "/ppe", "/weapons", "/vehicles", "/food"] },
+  { key: "reporting", title: "nav.group.reporting", to: ["/reports", "/tasks"] },
+  { key: "logistics", title: "nav.group.logistics", to: ["/logistics"] },
   { key: "admin", title: "nav.group.admin", to: ["/users", "/integrations", "/system-health", "/audit"] },
 ];
 
@@ -46,47 +48,76 @@ export function Layout() {
   const location = useLocation();
   const unread = useFetch<{ count: number }>("/notifications/unread-count/", { at: location.pathname });
   const count = unread.data?.count ?? 0;
+  const logisticsAny = ["logistics.view", "logistics.restricted", "logistics.configure", "logistics.approve", "logistics.restricted_approve", "logistics.report"].some(can);
+  const peopleView = can("personnel.view") || can("personnel.view_team");
+
+  // Pages that live as tabs inside one sidebar entry. Same pages, same routes, same permission checks as when they were separate menu items.
+  const hubs: Hub[] = [
+    { id: "units", navTo: "/units", label: "nav.units", icon: "building", tabs: [
+      { to: "/units", label: "nav.units", show: can("org.view") },
+      { to: "/organization", label: "nav.tab.hierarchy", show: can("org.view") },
+      { to: "/structure", label: "nav.structure", show: can("org.view") },
+      { to: "/structure-changes", label: "nav.structureChanges", show: can("org.structure_propose") || can("org.structure_approve") },
+    ] },
+    { id: "personnel", navTo: "/personnel", label: "nav.personnel", icon: "users", tabs: [
+      { to: "/personnel", label: "nav.personnel", show: peopleView },
+      { to: "/search", label: "nav.tab.crossSearch", show: can("search.cross_service") },
+      { to: "/change-requests", label: "nav.changeRequests", show: can("changes.propose") || can("changes.approve") },
+      { to: "/promotion", label: "nav.promotion", show: can("promotion.view") },
+      { to: "/fitness", label: "nav.fitness", show: can("fitness.view") },
+      { to: "/credentials", label: "nav.credentials", show: can("credentials.view") },
+      { to: "/personnel-report", label: "nav.personnelReport", show: can("personnel.view") },
+    ] },
+    { id: "attendance", navTo: "/attendance", label: "nav.attendanceRoster", icon: "calendar", tabs: [
+      { to: "/attendance", label: "nav.attendance", show: can("attendance.view") },
+      { to: "/leave", label: "nav.leave", show: ["leave.view", "leave.own", "leave.request", "roster.view"].some(can) },
+    ] },
+    { id: "reports", navTo: "/reports", label: "nav.reports", icon: "file", tabs: [
+      { to: "/reports", label: "nav.tab.allReports", show: can("reports.view") },
+      { to: "/summary", label: "nav.summary", show: can("reports.summary") },
+      { to: "/schedules", label: "nav.schedules", show: can("schedules.manage") },
+      { to: "/due-soon", label: "nav.dueSoon", show: true },
+      { to: "/analytics", label: "nav.analytics", show: can("analytics.view") },
+    ] },
+    { id: "logistics", navTo: "/logistics", label: "nav.logistics", icon: "box", tabs: [
+      { to: "/logistics", label: "nav.tab.allStock", show: logisticsAny },
+      { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/equipment"] },
+      { to: "/weapons", label: "nav.hub.weapons", show: can("weapons.view"), match: ["/weapons", "/inventories", "/holdings"] },
+      { to: "/ammunition", go: can("logistics.restricted") ? "/ammunition" : "/accountability", label: "nav.hub.ammunition", show: can("logistics.restricted") || can("weapons.view"), match: ["/ammunition", "/accountability", "/ammo-control"] },
+      { to: "/ppe", label: "nav.ppe", show: can("logistics.view") },
+      { to: "/food", label: "nav.food", show: can("food.view") },
+    ] },
+  ];
+  const tabMatch = (tab: HubTab) => tab.match ?? [tab.to];
+  // one sidebar entry per hub: shown when any tab is, opens the first tab this person may see
+  const hubItems: NavItem[] = hubs.map((h) => {
+    const visible = h.tabs.filter((tb) => tb.show);
+    return { to: h.navTo, icon: h.icon, label: h.label, show: visible.length > 0, go: visible[0] ? (visible[0].go ?? visible[0].to) : undefined, match: h.tabs.flatMap(tabMatch) };
+  });
+  const hubItem = (id: string) => hubItems[hubs.findIndex((h) => h.id === id)];
+
   const items: NavItem[] = [
     { to: "/", icon: "grid", label: "nav.dashboard", show: can("dashboard.view") },
-    { to: "/organization", icon: "building", label: "nav.organization", show: can("org.view") },
-    { to: "/structure", icon: "layers", label: "nav.structure", show: can("org.view") },
-    { to: "/structure-changes", icon: "swap", label: "nav.structureChanges", show: can("org.structure_propose") || can("org.structure_approve") },
-    { to: "/my-record", icon: "users", label: "nav.myRecord", show: Boolean(me?.personnel_id) && (can("personnel.view") || can("personnel.view_team")) },
-    { to: "/personnel", icon: "users", label: "nav.personnel", show: can("personnel.view") || can("personnel.view_team") },
-    { to: "/search", icon: "search", label: "nav.search", show: can("search.cross_service") },
-    { to: "/reports", icon: "file", label: "nav.reports", show: can("reports.view") },
-    { to: "/summary", icon: "list", label: "nav.summary", show: can("reports.summary") },
-    { to: "/logistics", icon: "box", label: "nav.logistics", show: ["logistics.view", "logistics.restricted", "logistics.configure", "logistics.approve", "logistics.restricted_approve", "logistics.report"].some(can) },
-    { to: "/ammunition", go: can("logistics.restricted") ? "/ammunition" : "/accountability", icon: "box", label: "nav.hub.ammunition", show: can("logistics.restricted") || can("weapons.view"), match: ["/ammunition", "/accountability", "/ammo-control"] },
-    { to: "/ppe", icon: "lock", label: "nav.ppe", show: can("logistics.view") },
-    { to: "/weapons", icon: "lock", label: "nav.hub.weapons", show: can("weapons.view"), match: ["/weapons", "/inventories", "/holdings"] },
-    { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", icon: "box", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/equipment"] },
+    hubItem("units"),
+    { to: "/my-record", icon: "users", label: "nav.myRecord", show: Boolean(me?.personnel_id) && peopleView },
+    hubItem("personnel"),
+    hubItem("attendance"),
+    { to: "/training", icon: "cap", label: "nav.training", show: ["training.view", "training.configure", "training.report"].some(can) },
+    { to: "/ranks", icon: "award", label: "nav.ranks", show: can("ranks.view") },
     { to: "/payroll", icon: "list", label: "nav.payroll", show: can("payroll.view") },
     { to: "/survivors", icon: "users", label: "nav.survivors", show: can("survivor.view") },
-    { to: "/attendance", icon: "check", label: "nav.attendance", show: can("attendance.view") },
-    { to: "/leave", icon: "calendar", label: "nav.leave", show: ["leave.view", "leave.own", "leave.request", "roster.view"].some(can) },
-    { to: "/promotion", icon: "award", label: "nav.promotion", show: can("promotion.view") },
-    { to: "/fitness", icon: "activity", label: "nav.fitness", show: can("fitness.view") },
-    { to: "/credentials", icon: "file", label: "nav.credentials", show: can("credentials.view") },
-    { to: "/personnel-report", icon: "list", label: "nav.personnelReport", show: can("personnel.view") },
-    { to: "/schedules", icon: "clock", label: "nav.schedules", show: can("schedules.manage") },
-    { to: "/due-soon", icon: "alert", label: "nav.dueSoon", show: true },
-    { to: "/system-health", icon: "check", label: "nav.systemHealth", show: can("users.view") },
-    { to: "/units", icon: "building", label: "nav.units", show: can("org.view") },
-    { to: "/change-requests", icon: "swap", label: "nav.changeRequests", show: can("changes.propose") || can("changes.approve") },
+    hubItem("reports"),
     { to: "/tasks", icon: "check", label: "nav.tasks", show: can("tasks.view") },
-    { to: "/food", icon: "box", label: "nav.food", show: can("food.view") },
-    { to: "/training", icon: "cap", label: "nav.training", show: ["training.view", "training.configure", "training.report"].some(can) },
-    { to: "/analytics", icon: "activity", label: "nav.analytics", show: can("analytics.view") },
-    { to: "/ranks", icon: "award", label: "nav.ranks", show: can("ranks.view") },
+    hubItem("logistics"),
     { to: "/users", icon: "lock", label: "nav.users", show: can("users.view") },
     { to: "/integrations", icon: "plug", label: "nav.integrations", show: can("integrations.view") },
+    { to: "/system-health", icon: "check", label: "nav.systemHealth", show: can("users.view") },
     { to: "/audit", icon: "check", label: "nav.audit", show: can("audit.view") },
     { to: "/notifications", icon: "bell", label: "nav.notifications", show: true },
   ];
 
-  // the tabs inside each grouped entry: same pages, same permission checks as when they were separate menu items
-  const tabDefs: { to: string; label: Key; show: boolean }[] = [
+  // the second row of tabs for weapons, ammunition and vehicles (same pages and permission checks as before)
+  const subTabDefs: { to: string; label: Key; show: boolean }[] = [
     { to: "/ammunition", label: "nav.ammunition", show: can("logistics.restricted") },
     { to: "/accountability", label: "nav.accountability", show: can("weapons.view") },
     { to: "/ammo-control", label: "nav.ammoControl", show: can("weapons.view") },
@@ -162,14 +193,16 @@ export function Layout() {
   // the icon rail has no room for section headings, so it shows every page with a thin divider between sections
   const rail = collapsed && !isMobile;
   const isHere = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(`${to}/`));
-  const placed = new Set([...NAV_SECTIONS.flatMap((sec) => sec.to), ...TAB_PATHS]);
+  const placed = new Set(NAV_SECTIONS.flatMap((sec) => sec.to));
   const sections = [
     ...NAV_SECTIONS.map((sec) => ({ ...sec, items: sec.to.map((to) => items.find((i) => i.to === to)).filter((i): i is NavItem => !!i && i.show) })),
     // a page added to `items` but not yet to a section still appears, in a heading-less block at the end
     { key: "other", title: undefined, to: [] as string[], items: items.filter((i) => i.show && !placed.has(i.to)) },
   ].filter((sec) => sec.items.length > 0);
-  const hereHub = HUBS.find((h) => h.tabs.some(isHere));
-  const hubTabs = hereHub ? hereHub.tabs.map((to) => tabDefs.find((d) => d.to === to)).filter((d): d is (typeof tabDefs)[number] => !!d && d.show) : [];
+  const hereHub = hubs.find((h) => h.tabs.some((tb) => tabMatch(tb).some(isHere)));
+  const hubTabs = hereHub ? hereHub.tabs.filter((tb) => tb.show) : [];
+  const hereSub = SUB_HUBS.find((h) => h.tabs.some(isHere));
+  const subTabs = hereSub ? hereSub.tabs.map((to) => subTabDefs.find((d) => d.to === to)).filter((d): d is (typeof subTabDefs)[number] => !!d && d.show) : [];
   const hereKey = sections.find((sec) => sec.items.some((i) => (i.match ?? [i.to]).some(isHere)))?.key;
   // arriving at a page inside a folded section (a dashboard link, the back button) opens that section
   useEffect(() => {
@@ -277,9 +310,21 @@ export function Layout() {
       <main>
         <CrumbProvider>
         <Breadcrumbs />
-        {hubTabs.length > 1 && (
-          <nav className="tabs" aria-label={t(hereHub!.id === "weapons" ? "nav.hub.weapons" : hereHub!.id === "ammunition" ? "nav.hub.ammunition" : "nav.vehicles")}>
-            {hubTabs.map((i) => (
+        {hereHub && hubTabs.length > 1 && (
+          <nav className="tabs hub-tabs" aria-label={t(hereHub.label)}>
+            {hubTabs.map((tb) => {
+              const here = tabMatch(tb).some(isHere);
+              return (
+                <NavLink key={tb.to} to={tb.go ?? tb.to} className={() => `tab${here ? " active" : ""}`} aria-current={here ? "page" : undefined}>
+                  {t(tb.label)}
+                </NavLink>
+              );
+            })}
+          </nav>
+        )}
+        {hereSub && subTabs.length > 1 && (
+          <nav className="tabs sub-tabs" aria-label={t(hereSub.label)}>
+            {subTabs.map((i) => (
               <NavLink key={i.to} to={i.to} className={() => `tab${isHere(i.to) ? " active" : ""}`} aria-current={isHere(i.to) ? "page" : undefined}>
                 {t(i.label)}
               </NavLink>

@@ -1,17 +1,16 @@
 import { EquipmentPanel, FleetPanel, PpePanel } from "../components/EquipmentPanels";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { AuditEvent, Dashboard as Data, DayActivity, NotificationItem, Page, Unit } from "../api/types";
+import type { Dashboard as Data, DayActivity, Page, Unit } from "../api/types";
 import { useFetch } from "../api/useFetch";
 import { useAuth } from "../auth/AuthContext";
 import { Icon, type IconName } from "../components/Icon";
 import { Chip, ErrorNotice } from "../components/ui";
-import { statusTone } from "../components/status";
-import { formatLongDate, greetingKey, timeAgo } from "../lib/time";
+import { formatLongDate, greetingKey } from "../lib/time";
 import { useI18n } from "../i18n";
 import { ExportPdfButton } from "../components/ExportPdfButton";
-import { ActivityChart, ChartPanel, RangeSwitch, RegionChart } from "../components/DashboardCharts";
-import { ExceptionsPanel, ReviewQueuePanel, SecurityPanel, TasksPanel, TrainingPanel } from "../components/DashboardPanels";
+import { ActivityChart, RangeSwitch } from "../components/DashboardCharts";
+import { ActionWorkloadPanel, PersonnelScopePanel, RecentActivityPanel, SecurityAuditPanel, TrainingPanel } from "../components/DashboardPanels";
 
 type Row = [label: string, value: number, tone?: string];
 
@@ -108,51 +107,6 @@ function QuickActions() {
   );
 }
 
-/** Latest audit events for people who may read the audit log, otherwise the person's own notifications. */
-function RecentActivity() {
-  const { t, tr, lang } = useI18n();
-  const { can } = useAuth();
-  const audit = can("audit.view");
-  const events = useFetch<Page<AuditEvent>>(audit ? "/audit-events/" : null, { page_size: 6 });
-  const notes = useFetch<Page<NotificationItem>>(audit ? null : "/notifications/", { page_size: 6 });
-  const rows: { id: string; icon: IconName; title: string; sub: string; at: string; chip?: { tone: string; text: string } }[] = audit
-    ? (events.data?.results ?? []).map((e) => ({ id: e.id, icon: "activity", title: e.action, sub: [e.actor_username || "-", e.entity_type].filter(Boolean).join(" · "), at: e.occurred_at,
-        chip: { tone: statusTone(e.outcome), text: e.outcome } }))
-    : (notes.data?.results ?? []).map((n) => ({ id: n.id, icon: "bell", title: tr(`nkind.${n.kind}`) ?? n.kind, sub: n.submission?.title ?? t("note.noAccess"), at: n.created_at }));
-  const src = audit ? events : notes;
-  if (src.error) return null;
-  return (
-    <section className="panel" aria-labelledby="dash-recent">
-      <header><span className="ico"><Icon name="clock" size={18} /></span><h2 id="dash-recent">{t("dash.recent")}</h2>
-        <Link className="panel-link" to={audit ? "/audit" : "/notifications"}>{t("dash.viewAll")}</Link></header>
-      {src.loading && !src.data ? <div className="skeleton-line" role="status" aria-label={t("common.loading")} /> : rows.length === 0 ? <p className="muted">{t("dash.recentNone")}</p> : (
-        <ul className="activity">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <span className="ico"><Icon name={r.icon} size={16} /></span>
-              <div className="activity-main"><b>{r.title}</b><span className="muted">{r.sub}</span></div>
-              {r.chip ? <Chip tone={r.chip.tone}>{r.chip.text}</Chip> : null}
-              <time className="activity-time" dateTime={r.at}>{timeAgo(r.at, lang)}</time>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Panel({ icon, title, rows, meter }: { icon: IconName; title: string; rows: Row[]; meter?: number }) {
-  return (
-    <section className="panel">
-      <header><span className="ico"><Icon name={icon} size={18} /></span><h2>{title}</h2></header>
-      {meter !== undefined && <div className="meter" aria-hidden="true"><span style={{ width: `${Math.round(meter * 100)}%` }} /></div>}
-      {rows.map(([label, value, tone]) => (
-        <div className="prow" key={label}><span>{label}</span><b className={tone || (value === 0 ? "zero" : "")}>{value.toLocaleString()}</b></div>
-      ))}
-    </section>
-  );
-}
-
 /** Placeholder cards shown while the dashboard loads, so the page does not jump when data arrives. */
 function Skeleton({ label }: { label: string }) {
   return (
@@ -191,22 +145,19 @@ export function Dashboard() {
   let body = null;
   let pdfSections: { title: string; rows: [string, string][] }[] = [];
   if (n) {
-    // Things that wait for a decision by this person, then things that merely deserve a look.
+    // Things that wait for a decision by this person (shown in Action & Workload), then logistics lines that deserve a look (shown in Fleet & Logistics).
+    // Security counts live in the Security & audit card, so they are not repeated here.
     const approvals = [
       { to: "/reports", label: t("dash.awaiting"), n: n.reports?.awaiting_review ?? 0, bad: false },
       { to: "/ranks", label: t("dash.draftRanks"), n: can("ranks.approve") ? n.ranks?.draft ?? 0 : 0, bad: false },
     ].filter((x) => x.n > 0);
-    const attention = [
+    const logisticsAttention = [
       { to: "/logistics", label: t("dash.lowStock"), n: n.logistics?.low_stock ?? 0, bad: false },
       { to: "/logistics", label: t("dash.assetsAttention"), n: n.logistics?.assets_attention ?? 0, bad: false },
-      { to: "/users", label: t("dash.noMfa"), n: n.accounts?.privileged_without_mfa ?? 0, bad: true },
-      { to: "/audit", label: t("dash.failedLogins"), n: n.audit?.failed_logins_24h ?? 0, bad: true },
-      { to: "/audit", label: t("dash.denied"), n: n.audit?.denied_24h ?? 0, bad: true },
     ].filter((x) => x.n > 0);
     const activeShare = n.personnel && n.personnel.total > 0 ? n.personnel.active / n.personnel.total : undefined;
 
-    // Panels add detail beyond the headline cards, so the same number is not shown twice.
-    // `pdf` keeps the full figures for the exported PDF.
+    // `panels` keeps the full per-topic figures for the exported PDF; on screen they are folded into the consolidated cards.
     const panels: { icon: IconName; title: string; rows: Row[]; meter?: number; pdf?: Row[] }[] = [];
     if (n.personnel) {
       const full: Row[] = [plain("dash.total", n.personnel.total), plain("dash.activePersonnel", n.personnel.active)];
@@ -268,12 +219,27 @@ export function Dashboard() {
         <span className="approval-label">{x.label}</span><span className="approval-count">{x.n}</span><span className="alert-go">{t("dash.review")}</span><Icon name="arrow" size={16} />
       </Link>
     );
-    // the old stacked summaries for these four are replaced by the workload and security sections below (they stay in the PDF)
-    const details = panels.filter((p) => !["file", "cap", "lock", "activity"].includes(p.icon));
-    const showQueue = n.reports?.awaiting_review !== undefined;
     const showTasks = can("tasks.view");
-    const workload = [showQueue, showTasks, !!n.training].filter(Boolean).length;
     const showSecurity = !!(n.accounts || n.audit);
+    const securityAttention = n.audit ? n.audit.failed_logins_24h + n.audit.denied_24h : 0;
+    const accountGap = n.accounts?.privileged_without_mfa ?? 0;
+    const allClear = approvals.length === 0 && logisticsAttention.length === 0 && securityAttention === 0 && accountGap === 0;
+    const showScope = !!(n.personnel || n.scope || n.ranks);
+
+    // 7 / 30 day activity chart, drawn inside the security card
+    const activityChart = daily ? (
+      <>
+        <div className="sec-chart-head">
+          <h3 className="chart-sub">{t(range === 30 ? "dash.activity30d" : "dash.activity7d")}</h3>
+          <RangeSwitch value={range} onChange={setRange} />
+        </div>
+        {series
+          ? <ActivityChart key={range} days={series} />
+          : longer.error
+            ? <ErrorNotice error={longer.error} />
+            : <div className="skeleton chart-skeleton" role="status" aria-busy="true" aria-label={t("common.loading")} />}
+      </>
+    ) : undefined;
 
     body = (
       <>
@@ -281,78 +247,39 @@ export function Dashboard() {
         <h2 className="section-title">{t("dash.opsOverview")}</h2>
         <div className="dash-cols">
           <div className="dash-stack">
-            <section className="panel" aria-labelledby="dash-pending">
-              <header><span className={`ico ${approvals.length ? "warn" : "ok"}`}><Icon name={approvals.length ? "clock" : "check"} size={18} /></span><h2 id="dash-pending">{t("dash.pending")}</h2></header>
-              {approvals.length > 0 ? approvals.map(row) : <p className="muted" role="status">{t("dash.noPending")}</p>}
-            </section>
-            {attention.length > 0 ? (
-              <section className="panel attention" aria-labelledby="dash-attn">
-                <header><span className="ico warn"><Icon name="alert" size={18} /></span><h2 id="dash-attn">{t("dash.attention")}</h2></header>
-                {attention.map(row)}
-              </section>
-            ) : approvals.length === 0 ? (
-              <section className="panel allclear" role="status">
-                <span className="ico ok"><Icon name="check" size={18} /></span>
-                <div><h2>{t("dash.allClear")}</h2><p className="muted">{t("dash.allClearHint")}</p></div>
-              </section>
-            ) : null}
+            <ActionWorkloadPanel reviewCount={n.reports?.awaiting_review} draftRanks={can("ranks.approve") ? n.ranks?.draft ?? 0 : 0}
+              hasApprovalSource={hasApprovalSource} showTasks={showTasks} allClear={allClear} />
           </div>
           <div className="dash-stack">
             {showAttendance && <AttendanceCard a={att} unitName={name(home!)} />}
             <QuickActions />
           </div>
         </div>
-        {(n.personnel?.by_region || daily || can("audit.view")) && (
+        {(showScope || n.training) && (
           <div className="charts">
-            {n.personnel?.by_region && <ChartPanel icon="map" title={t("dash.byRegion")}><RegionChart rows={regionRows} linkFor={linkFor} /></ChartPanel>}
-            {daily && (
-              <ChartPanel icon="activity" title={t(range === 30 ? "dash.activity30d" : "dash.activity7d")} actions={<RangeSwitch value={range} onChange={setRange} />}>
-                {series
-                  ? <ActivityChart key={range} days={series} />
-                  : longer.error
-                    ? <ErrorNotice error={longer.error} />
-                    : <div className="skeleton chart-skeleton" role="status" aria-busy="true" aria-label={t("common.loading")} />}
-              </ChartPanel>
-            )}
-            {can("audit.view") && <ExceptionsPanel />}
+            {showScope && <PersonnelScopePanel personnel={n.personnel} scope={n.scope} ranks={n.ranks} linkFor={linkFor} />}
+            {n.training && <TrainingPanel training={n.training} />}
           </div>
         )}
-        {(n.fleet || n.equipment) && (
+        {(n.logistics || n.fleet || n.equipment) && (
           <>
-            <h2 className="section-title">{t("dash.fleetEquipment")}</h2>
-            <div className="charts">
-              {n.fleet && <FleetPanel f={n.fleet} />}
-              {n.equipment && <EquipmentPanel e={n.equipment} />}
-              {n.equipment && n.equipment.ppe.lines > 0 && <PpePanel p={n.equipment.ppe} />}
-            </div>
+            <h2 className="section-title">
+              {t("dash.fleetLogistics")}
+              {logWarn > 0 && <Chip tone="warn">{t("dash.reorderAlert", { n: logWarn })}</Chip>}
+            </h2>
+            {n.logistics && (logisticsAttention.length > 0
+              ? <section className="panel attention logi-strip" aria-label={t("dash.attention")}>{logisticsAttention.map(row)}</section>
+              : <p className="muted logi-clear" role="status"><Icon name="check" size={16} /> {t("dash.reorderClear")}</p>)}
+            {(n.fleet || n.equipment) && (
+              <div className="charts">
+                {n.fleet && <FleetPanel f={n.fleet} />}
+                {n.equipment && <EquipmentPanel e={n.equipment} />}
+                {n.equipment && n.equipment.ppe.lines > 0 && <PpePanel p={n.equipment.ppe} />}
+              </div>
+            )}
           </>
         )}
-        {workload > 0 && (
-          <>
-            <h2 className="section-title">{t("dash.workload")}</h2>
-            <div className="workload">
-              {showQueue && <ReviewQueuePanel count={n.reports?.awaiting_review ?? 0} />}
-              {showTasks && <TasksPanel />}
-              {n.training && <TrainingPanel training={n.training} />}
-            </div>
-          </>
-        )}
-        {showSecurity && (
-          <>
-            <h2 className="section-title">{t("dash.security")}</h2>
-            <div className="dash-cols security-cols">
-              <SecurityPanel accounts={n.accounts} audit={n.audit} />
-              <RecentActivity />
-            </div>
-          </>
-        )}
-        {!showSecurity && <div className="dash-cols"><RecentActivity /></div>}
-        {details.length > 0 && (
-          <>
-            <h2 className="section-title">{t("dash.details")}</h2>
-            <div className="grid">{details.map((p) => <Panel key={p.title} icon={p.icon} title={p.title} rows={p.rows} meter={p.meter} />)}</div>
-          </>
-        )}
+        {showSecurity ? <SecurityAuditPanel accounts={n.accounts} audit={n.audit} chart={activityChart} /> : <div className="dash-cols"><RecentActivityPanel /></div>}
       </>
     );
   }
