@@ -1,4 +1,4 @@
-"""Attendance, absence reporting and the unit situation report."""
+"""Attendance, absence reporting and the unit situation report. Synthetic data only."""
 from datetime import date, timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile

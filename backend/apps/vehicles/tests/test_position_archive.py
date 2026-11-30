@@ -1,4 +1,4 @@
-"""Signed archive and controlled purge of old vehicle positions."""
+"""Signed archive and controlled purge of old vehicle positions. Synthetic data only."""
 import io
 import os
 import tempfile

@@ -1,4 +1,4 @@
-"""Scheduled email reports."""
+"""Scheduled email reports. Synthetic data only."""
 from datetime import datetime, timezone as dt_tz
 
 from datetime import timedelta

@@ -1,4 +1,4 @@
-"""Email verification and self-service "forgot password"."""
+"""Email verification and self-service "forgot password". Synthetic data only."""
 import re
 from datetime import timedelta
 from unittest import mock

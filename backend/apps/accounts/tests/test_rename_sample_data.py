@@ -1,4 +1,4 @@
-"""The stored DEMO labels are renamed to SAMPLE without deleting anything."""
+"""The stored DEMO labels are renamed to SAMPLE without deleting anything. Synthetic data only."""
 from django.core.management import call_command
 
 from apps.accounts.models import User

@@ -1,4 +1,4 @@
-"""Setup health check, test email and the backup heartbeat."""
+"""Setup health check, test email and the backup heartbeat. Synthetic data only."""
 from datetime import timedelta
 
 from django.core import mail

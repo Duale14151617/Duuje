@@ -1,6 +1,7 @@
 # Change report: Version 1.1.0
 
-Base: Version 1.0 (same repository; no feature removed). Scope: personnel management only; no tactical features.
+Base: Version 1.0 (same repository; no feature removed). Scope: personnel management only; no tactical features;
+synthetic data only.
 
 ## Verification actually performed
 | Check | Result |

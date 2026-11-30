@@ -1,4 +1,4 @@
-"""Shared helpers for tests."""
+"""Shared helpers for tests. Synthetic data only."""
 import time
 
 import pyotp

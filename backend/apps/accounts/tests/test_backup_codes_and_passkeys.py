@@ -1,4 +1,4 @@
-"""Backup codes and passkeys as extra second factors."""
+"""Backup codes and passkeys as extra second factors. Synthetic data only."""
 import pyotp
 from rest_framework.test import APIClient
 

@@ -1,4 +1,4 @@
-"""Dashboard chart series: personnel by region and the 7-day audit activity."""
+"""Dashboard chart series: personnel by region and the 7-day audit activity. Synthetic data only."""
 from datetime import timedelta
 
 from django.utils import timezone

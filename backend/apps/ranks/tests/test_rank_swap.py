@@ -1,4 +1,4 @@
-"""Ranks are changeable and swappable."""
+"""Ranks are changeable and swappable. Synthetic data only."""
 from apps.audit.models import AuditEvent
 from apps.core.testing import BaseApiTest
 from apps.organization.models import ServiceBranch

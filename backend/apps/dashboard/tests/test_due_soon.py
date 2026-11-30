@@ -1,4 +1,4 @@
-"""Due soon list and daily digest."""
+"""Due soon list and daily digest. Synthetic data only."""
 from datetime import timedelta
 
 from django.utils import timezone

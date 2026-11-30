@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { AlertPreferences } from "../components/AlertPreferences";
 import { EnableMfa } from "../components/EnableMfa";
 import { ChangePassword } from "../components/ChangePassword";
+import { MyPreferences } from "../components/MyPreferences";
 import { MyActivity } from "../components/MyActivity";
 import { MyAccess } from "../components/MyAccess";
 import { MySessions } from "../components/MySessions";
@@ -110,6 +111,7 @@ export function Account() {
           </>
         )}
       </section>
+      <MyPreferences />
       <SecuritySummary />
       <EnableMfa />
       <ChangePassword />

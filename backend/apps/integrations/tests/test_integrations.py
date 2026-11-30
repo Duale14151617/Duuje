@@ -1,4 +1,4 @@
-"""Integrations (2.0): credentials, scope, failure handling, audit."""
+"""Integrations (2.0): credentials, scope, failure handling, audit. Synthetic data only."""
 import json
 from datetime import timedelta
 from unittest import mock
