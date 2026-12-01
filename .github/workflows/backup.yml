@@ -27,7 +27,7 @@ jobs:
       NEON_URL: ${{ secrets.BACKUP_NEON_URL }}              # optional: Neon connection string for a live second copy
       HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}    # optional: the site address, e.g. https://policehq.onrender.com
       HEARTBEAT_TOKEN: ${{ secrets.BACKUP_HEARTBEAT_TOKEN }} # optional: same value as BACKUP_HEARTBEAT_TOKEN on Render
-      PG_VERSION: "16"                                      # match the Render database's PostgreSQL version
+      PG_VERSION: "18"                                      # match the Render database's PostgreSQL version (the job fails on a mismatch)
     steps:
       - name: Check settings
         run: |
@@ -43,6 +43,8 @@ jobs:
           umask 077
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           mkdir out
+          # a stray space or line break pasted with the key breaks age, so keep only the key itself
+          AGE_RECIPIENT="$(printf '%s' "$AGE_RECIPIENT" | tr -d '[:space:]')"
           docker run --rm -e DATABASE_URL postgres:${PG_VERSION} \
             sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL"' > out/dump.raw
           # a dump that is suspiciously small means the connection or credentials failed quietly
