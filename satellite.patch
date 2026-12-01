@@ -1,0 +1,380 @@
+--- a/.env.example
++++ b/.env.example
+@@ -34,6 +34,10 @@
+ INTEGRATION_MIN_CELL=5          # aggregate cells below this are withheld from integration responses
+ THROTTLE_INTEGRATION=60/min     # per integration client
+ # MAP_TILES_FILE=/path/to/puntland.pmtiles   # optional: default backend/mapdata/puntland.pmtiles (see docs/VEHICLE_MAP.md)
++# Satellite view (optional, contacts an outside imagery provider only after a user switches to it). Default: Esri World Imagery.
++# MAP_SATELLITE_URL=https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}   # empty = switched off
++# MAP_SATELLITE_ATTRIBUTION=Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community
++# MAP_SATELLITE_MAX_ZOOM=17
+ THROTTLE_TRACKER=600/min          # vehicle tracker feed, per address
+ INTEGRATION_ALLOW_UNIT_FILTER=0 # 1 lets keys use ?unit= (makes small-group reconstruction easier)
+ INTEGRATION_FAIL_LIMIT=20       # bad-key attempts per source address ...
+--- a/backend/apps/core/middleware.py
++++ b/backend/apps/core/middleware.py
+@@ -31,9 +31,19 @@
+ # Policy for the single-page app itself (the same policy deploy/nginx.conf.example sends). The one inline script is the theme
+ # bootstrap in frontend/index.html; its hash must be updated if that script changes. Without this header a Render deployment (which
+ # serves the SPA straight from Django) would have no script restrictions at all.
+-SPA_CSP = ("default-src 'self'; script-src 'self' 'sha256-PVqCcdDSOw6gB97Rm6MrZndgC1CEV1vNsy3KIjxGPiA='; style-src 'self'; "
+-           "style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; "
+-           "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
++_SPA_CSP = ("default-src 'self'; script-src 'self' 'sha256-PVqCcdDSOw6gB97Rm6MrZndgC1CEV1vNsy3KIjxGPiA='; style-src 'self'; "
++            "style-src-attr 'unsafe-inline'; img-src 'self' data: blob:{x}; font-src 'self'; connect-src 'self'{x}; worker-src 'self' blob:; object-src 'none'; "
++            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
++
++
++def spa_csp():
++    """The page policy. The only outside host it ever allows is the optional satellite-imagery provider (MAP_SATELLITE_URL)."""
++    from django.conf import settings
++    origin = getattr(settings, "MAP_SATELLITE_ORIGIN", "")
++    return _SPA_CSP.replace("{x}", f" {origin}" if origin else "")
++
++
++SPA_CSP = spa_csp()  # kept for anything that imports the constant
+ 
+ 
+ class SecurityHeadersMiddleware:
+@@ -49,7 +59,7 @@
+             response.setdefault("Pragma", "no-cache")
+             response.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+         elif response.get("Content-Type", "").startswith("text/html"):
+-            response.setdefault("Content-Security-Policy", SPA_CSP)
++            response.setdefault("Content-Security-Policy", spa_csp())
+         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+         response.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+--- a/backend/apps/vehicles/maptiles.py
++++ b/backend/apps/vehicles/maptiles.py
+@@ -37,8 +37,11 @@
+     def get(self, request):
+         p = tiles_path()
+         ok = _allowed(request.user) and p.is_file()
++        sat = None
++        if settings.MAP_SATELLITE_URL:  # optional outside imagery; the browser only contacts it after the user picks "Satellite"
++            sat = {"url": settings.MAP_SATELLITE_URL, "attribution": settings.MAP_SATELLITE_ATTRIBUTION, "max_zoom": settings.MAP_SATELLITE_MAX_ZOOM}
+         return Response({"available": bool(ok), "url": "/api/v1/map/puntland.pmtiles", "bounds": BOUNDS, "attribution": ATTRIBUTION,
+-                        "centre": [48.4845, 8.4054], "zoom": 7, "max_zoom": 14})
++                        "centre": [48.4845, 8.4054], "zoom": 7, "max_zoom": 14, "satellite": sat})
+ 
+ 
+ class MapTilesView(APIView):
+--- a/backend/apps/vehicles/tests/test_maptiles.py
++++ b/backend/apps/vehicles/tests/test_maptiles.py
+@@ -48,6 +48,11 @@
+         c = self.officer.get("/api/v1/map/config/").data
+         self.assertTrue(c["available"])
+         self.assertEqual(len(c["bounds"]), 4)
++        self.assertEqual(set(c["satellite"]), {"url", "attribution", "max_zoom"})  # default provider is on
++
++    def test_satellite_can_be_switched_off(self):
++        with override_settings(MAP_SATELLITE_URL=""):
++            self.assertIsNone(self.officer.get("/api/v1/map/config/").data["satellite"])
+         self.file.unlink()
+         self.assertFalse(self.officer.get("/api/v1/map/config/").data["available"])
+         self.assertEqual(self.officer.get(TILES).status_code, 404)
+--- a/backend/config/settings.py
++++ b/backend/config/settings.py
+@@ -228,6 +228,25 @@
+ # Self-hosted Puntland map (PMTiles). Default: backend/mapdata/puntland.pmtiles. Set MAP_TILES_FILE to use a file elsewhere (e.g. a Render disk).
+ MAP_TILES_FILE = os.environ.get("MAP_TILES_FILE", "").strip()
+ 
++# Optional satellite view: the ONE place the map contacts another website, and only after a user switches the map to "Satellite".
++# MAP_SATELLITE_URL is an https raster-tile template with {z}/{x}/{y}. Set it to an empty value to switch the satellite view off.
++# Check the provider's terms (and whether it needs an API key in the URL) before production use.
++MAP_SATELLITE_URL = os.environ.get("MAP_SATELLITE_URL", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}").strip()
++MAP_SATELLITE_ATTRIBUTION = os.environ.get("MAP_SATELLITE_ATTRIBUTION", "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community").strip()
++try:
++    MAP_SATELLITE_MAX_ZOOM = max(1, min(int(os.environ.get("MAP_SATELLITE_MAX_ZOOM", "17")), 19))
++except ValueError:
++    MAP_SATELLITE_MAX_ZOOM = 17
++# Only a plain https template is accepted; anything else disables the satellite view. MAP_SATELLITE_ORIGIN feeds the page's CSP.
++MAP_SATELLITE_ORIGIN = ""
++if MAP_SATELLITE_URL:
++    from urllib.parse import urlsplit as _urlsplit
++    _u = _urlsplit(MAP_SATELLITE_URL.replace("{", "x").replace("}", "x"))
++    if _u.scheme == "https" and _u.hostname and not _u.username and "{z}" in MAP_SATELLITE_URL and "{x}" in MAP_SATELLITE_URL and "{y}" in MAP_SATELLITE_URL:
++        MAP_SATELLITE_ORIGIN = f"https://{_u.netloc}"
++    else:
++        MAP_SATELLITE_URL = ""
++
+ # ---- Sign-in security and system health ------------------------------------------------------------------------------------------------
+ SAMPLE_DATA_ON = env_bool("ARMYHQ_SAMPLE_MODE", False)  # shown by the health check: sample data must be off in production
+ BACKUP_HEARTBEAT_TOKEN = os.environ.get("BACKUP_HEARTBEAT_TOKEN", "")  # the nightly backup job reports in with this
+--- a/deploy/nginx.conf.example
++++ b/deploy/nginx.conf.example
+@@ -22,7 +22,8 @@
+     add_header X-Frame-Options "DENY" always;
+     add_header Referrer-Policy "same-origin" always;
+     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-PVqCcdDSOw6gB97Rm6MrZndgC1CEV1vNsy3KIjxGPiA='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
++    # https://server.arcgisonline.com is the optional satellite-imagery host (MAP_SATELLITE_URL). Remove it from img-src and connect-src if you switch satellite off or use another provider.
++    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-PVqCcdDSOw6gB97Rm6MrZndgC1CEV1vNsy3KIjxGPiA='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://server.arcgisonline.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+ 
+     # Single-page app (built with `npm run build`)
+     root /var/www/armyhq;
+--- a/docs/VEHICLE_MAP.md
++++ b/docs/VEHICLE_MAP.md
+@@ -2,10 +2,12 @@
+ 
+ The map in **Vehicles → Tracking** (and on each vehicle's page) is drawn in the browser with MapLibre from **one file on this server**:
+ `backend/mapdata/puntland.pmtiles` (OpenStreetMap data for Puntland cut by BBBike, 52 MB, zoom 0–14, OpenMapTiles layout).
+-The browser reads it with HTTP Range requests from `/api/v1/map/puntland.pmtiles`. **No request goes to any other website** (no tile
+-server, no fonts, no map service). Place names are drawn from the tile data itself.
++The browser reads it with HTTP Range requests from `/api/v1/map/puntland.pmtiles`. **By default no request goes to any other website** (no tile
++server, no fonts, no map service). Place names are drawn from the tile data itself. The one exception is the optional **Satellite** view below.
+ 
+ ## What is on the map
++- Water: solid blue is permanent water. **Pale blue with a dashed edge (and dashed lines for streams and wadis) is seasonal water**, taken from the
++  OpenStreetMap `intermittent` tag. In Puntland most streams are seasonal, so most blue lines are dashed.
+ - Latest position of each vehicle in your scope (grey when the position is old). Click one for place, time and age.
+ - The route trail of the vehicle chosen in "History of vehicle" (green start, gold end), with the distance travelled.
+ - Zones: circles and polygons. Gold = active, grey dashed = switched off. Click a zone for its name.
+@@ -16,6 +18,18 @@
+ Polygon zones work like circle zones: entering or leaving records an event, they appear in the daily report, and they are switched off,
+ never deleted. A polygon's corners can be changed later through the API (`geofences/update` with `points`).
+ 
++## Satellite view (optional, uses an outside provider)
++A **Map / Satellite** switch appears on the map. Satellite shows aerial imagery under the roads, labels, zones, trail and vehicles.
++- **The imagery is not self-hosted.** It is loaded from an outside tile provider (default: Esri World Imagery). The browser contacts that
++  provider only after a user switches to Satellite, and stops when they switch back. The provider can see the tile coordinates being viewed
++  and the user's IP address. Do not enable it where that is not acceptable.
++- Settings (backend environment): `MAP_SATELLITE_URL` (https tile template with `{z}`, `{x}`, `{y}`; **empty = satellite switched off**),
++  `MAP_SATELLITE_ATTRIBUTION`, `MAP_SATELLITE_MAX_ZOOM` (default 17). Another provider that needs a key can be used by putting the key in the URL.
++- **Check the provider's terms before production use** (some require an account or API key, some forbid certain uses). Attribution is shown on the map.
++- The page security policy (CSP) allows exactly one extra host, taken from `MAP_SATELLITE_URL`. On Render/Django this is automatic. For nginx
++  edit the host in `deploy/nginx.conf.example` (`img-src` and `connect-src`); for Netlify set `MAP_SATELLITE_ORIGIN` when building.
++- Imagery is not cached by the app's offline layer, so Satellite needs internet access. Resolution in rural Puntland is lower than in towns.
++
+ ## Access
+ Signed-in users with `vehicles.view` only (the file is public OpenStreetMap data, but it is not served to the open internet).
+ If the file is missing, the page falls back to the plain plot and typing coordinates still works.
+--- a/frontend/scripts/netlify-dist.mjs
++++ b/frontend/scripts/netlify-dist.mjs
+@@ -32,14 +32,22 @@
+ const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+   .map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+ 
++// Optional satellite imagery host (same value as the backend's MAP_SATELLITE_URL). Leave unset to keep every request on this site.
++let satOrigin = "";
++if (process.env.MAP_SATELLITE_ORIGIN) {
++  const su = new URL(process.env.MAP_SATELLITE_ORIGIN);
++  if (su.protocol !== "https:") { console.error("MAP_SATELLITE_ORIGIN must be an https origin."); process.exit(1); }
++  satOrigin = ` ${su.origin}`;
++}
++
+ const csp = [
+   "default-src 'self'",
+   `script-src 'self' ${hashes.join(" ")}`.trim(),
+   "style-src 'self'",
+   "style-src-attr 'unsafe-inline'",
+-  "img-src 'self' data: blob:",
++  `img-src 'self' data: blob:${satOrigin}`,
+   "font-src 'self'",
+-  "connect-src 'self'",
++  `connect-src 'self'${satOrigin}`,
+   "worker-src 'self' blob:",
+   "object-src 'none'",
+   "base-uri 'none'",
+--- a/frontend/src/components/VehicleMap.tsx
++++ b/frontend/src/components/VehicleMap.tsx
+@@ -5,12 +5,13 @@
+ import { boundsOf, circleRing, finite, polygonRing, type LatLon } from "./mapShapes";
+ 
+ /**
+- * The self-hosted map: one Puntland PMTiles file served by this server (/api/v1/map/puntland.pmtiles), drawn in the browser with
++ * The self-hosted map (optionally with an outside satellite layer, requested only after the user switches to it): one Puntland PMTiles file served by this server (/api/v1/map/puntland.pmtiles), drawn in the browser with
+  * MapLibre. Nothing is requested from any other site. Shows the latest vehicle positions, a route trail, circle and polygon zones,
+  * and (while `picking`) lets the user click to place a zone's centre or corners. Loaded on demand (React.lazy) so the rest of the
+  * app does not carry the map library.
+  */
+-export interface MapConfig { url: string; bounds: [number, number, number, number]; attribution: string; centre: [number, number]; zoom: number; max_zoom: number }
++export interface MapSatellite { url: string; attribution: string; max_zoom: number }
++export interface MapConfig { url: string; bounds: [number, number, number, number]; attribution: string; centre: [number, number]; zoom: number; max_zoom: number; satellite?: MapSatellite | null }
+ export interface MapVehicle { id: string; label: string; lat: number; lon: number; stale: boolean; detail: string }
+ export interface MapZone { id: string; name: string; active: boolean; shape: "circle" | "polygon"; lat: number; lon: number; radius_m: number; points: LatLon[] }
+ export interface MapDraft { shape: "circle" | "polygon"; points: LatLon[]; radius: number }
+@@ -28,6 +29,11 @@
+   ariaLabel: string;
+   hint: string;
+   failedText: string;
++  /** Optional satellite toggle texts. The toggle appears only when the server config carries `satellite`. */
++  mapLabel?: string;
++  satLabel?: string;
++  satNote?: string;
++  satFailedText?: string;
+ }
+ 
+ type MLMap = InstanceType<typeof maplibregl.Map>;
+@@ -48,6 +54,8 @@
+ 
+ type Fc = { type: "FeatureCollection"; features: unknown[] };
+ const empty: Fc = { type: "FeatureCollection", features: [] };
++/** Seasonal (intermittent) water: `intermittent` is a number on waterways and a string on water polygons, so compare as text. */
++const seasonal = ["==", ["to-string", ["coalesce", ["get", "intermittent"], 0]], "1"];
+ const roads = (names: string[]) => ["match", ["get", "class"], names, true, false];
+ 
+ /** Basic OpenMapTiles-schema style. No text layers (a self-hosted font server is not needed): place names are drawn as HTML labels. */
+@@ -62,8 +70,11 @@
+       { id: "landcover", type: "fill", source: src, "source-layer": "landcover", paint: { "fill-color": ["match", ["get", "class"], ["wood", "forest"], "#D5E2C6", ["grass", "farmland"], "#E2EAD0", ["sand"], "#EFE6C8", "#E6EBDC"], "fill-opacity": 0.8 } },
+       { id: "landuse", type: "fill", source: src, "source-layer": "landuse", paint: { "fill-color": ["match", ["get", "class"], ["residential", "suburb", "neighbourhood"], "#E7E2D8", ["industrial", "commercial", "retail"], "#E0DCD2", ["cemetery"], "#D8E0D0", ["military"], "#E6DCD2", "#E8E6DE"], "fill-opacity": 0.7 } },
+       { id: "park", type: "fill", source: src, "source-layer": "park", paint: { "fill-color": "#D3E3C3", "fill-opacity": 0.6 } },
+-      { id: "water", type: "fill", source: src, "source-layer": "water", paint: { "fill-color": "#A9C8E4" } },
+-      { id: "waterway", type: "line", source: src, "source-layer": "waterway", paint: { "line-color": "#A9C8E4", "line-width": zoomW(0.4, 1, 2) } },
++      // Water that only flows or fills in the wet season (wadis, seasonal lakes) is drawn paler with a dashed edge; permanent water stays solid.
++      { id: "water", type: "fill", source: src, "source-layer": "water", paint: { "fill-color": ["case", seasonal, "#CFE0EE", "#A9C8E4"] } },
++      { id: "water-seasonal-line", type: "line", source: src, "source-layer": "water", filter: seasonal, paint: { "line-color": "#7FA7C9", "line-width": 1, "line-dasharray": [3, 2] } },
++      { id: "waterway", type: "line", source: src, "source-layer": "waterway", filter: ["!", seasonal], paint: { "line-color": "#A9C8E4", "line-width": zoomW(0.4, 1, 2) } },
++      { id: "waterway-seasonal", type: "line", source: src, "source-layer": "waterway", filter: seasonal, paint: { "line-color": "#8FB4D6", "line-width": zoomW(0.4, 1, 2), "line-dasharray": [3, 2] } },
+       { id: "aeroway", type: "fill", source: src, "source-layer": "aeroway", paint: { "fill-color": "#DAD6CC" } },
+       { id: "building", type: "fill", source: src, "source-layer": "building", minzoom: 13, paint: { "fill-color": "#D5CFC4", "fill-opacity": 0.9 } },
+       { id: "road-minor-casing", type: "line", source: src, "source-layer": "transportation", minzoom: 11, filter: roads(["minor", "service", "track", "path"]), layout: { "line-cap": "round" }, paint: { "line-color": "#C9C2B4", "line-width": zoomW(0.5, 2.4, 6) } },
+@@ -80,6 +91,8 @@
+   const mapRef = useRef<MLMap | null>(null);
+   const [ready, setReady] = useState(false);
+   const [failed, setFailed] = useState(false);
++  const [base, setBase] = useState<"map" | "sat">("map");
++  const [satError, setSatError] = useState(false);
+   const live = useRef(props);
+   live.current = props;
+   const vehicleMarkers = useRef<MLMarker[]>([]);
+@@ -116,7 +129,10 @@
+     map.touchZoomRotate.disableRotation();
+ 
+     const layer = (l: Record<string, unknown>) => map.addLayer(l as never);
+-    map.on("error", () => { if (!map.isStyleLoaded()) setFailed(true); });
++    map.on("error", ((e: { sourceId?: string }) => {
++      if (e?.sourceId === "sat") { setSatError(true); return; }  // imagery trouble never takes the base map down
++      if (!map.isStyleLoaded()) setFailed(true);
++    }) as never);
+     map.on("load", () => {
+       map.addSource("zones", { type: "geojson", data: empty as never });
+       map.addSource("trail", { type: "geojson", data: empty as never });
+@@ -153,7 +169,8 @@
+         for (const f of map.querySourceFeatures("osm", { sourceLayer: "place" })) {
+           const p = (f.properties ?? {}) as Record<string, unknown>;
+           const cls = String(p.class ?? "");
+-          const name = String(p.name ?? "");
++          // the tiles carry the name only as "name:latin" (see the PMTiles metadata), so read that first, then plain "name"
++          const name = String(p["name:latin"] ?? p.name ?? "");
+           if (!name || !(cls in rankOf) || z < minZoom[cls] || f.geometry.type !== "Point") continue;
+           const [lon, lat] = f.geometry.coordinates as [number, number];
+           if (!b.contains([lon, lat]) || seen.has(name)) continue;
+@@ -189,6 +206,29 @@
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [props.config.url]);
+ 
++  // ---- base layer: street map or satellite -----------------------------------------------------------------------------------
++  // The imagery source is added only when the user switches to Satellite (no outside request before that) and removed again on
++  // switching back. Roads, zones, trail and vehicles stay on top; the flat colour layers are hidden while imagery is shown.
++  const sat = props.config.satellite ?? null;
++  useEffect(() => {
++    const map = mapRef.current;
++    if (!ready || !map) return;
++    const on = base === "sat" && !!sat;
++    const flat = ["bg", "landcover", "landuse", "park", "water", "water-seasonal-line", "waterway", "waterway-seasonal", "aeroway", "building"];
++    if (on && sat && !map.getSource("sat")) {
++      map.addSource("sat", { type: "raster", tiles: [sat.url], tileSize: 256, maxzoom: sat.max_zoom, attribution: sat.attribution } as never);
++      map.addLayer({ id: "sat-raster", type: "raster", source: "sat" } as never, "road-minor-casing");
++    }
++    if (!on) {
++      if (map.getLayer("sat-raster")) map.removeLayer("sat-raster");
++      if (map.getSource("sat")) map.removeSource("sat");
++    }
++    flat.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "none" : "visible"); });
++    const fade: [string, number][] = [["road-minor-casing", 0.25], ["road-minor", 0.55], ["road-major-casing", 0.5], ["road-major", 0.8]];
++    fade.forEach(([id, o]) => { if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", on ? o : 1); });
++    placeKey.current = "";  // redraw place labels (their colour depends on the base)
++  }, [ready, base, sat]);
++
+   // ---- zones ----------------------------------------------------------------------------------------------------------------
+   useEffect(() => {
+     if (!ready) return;
+@@ -287,8 +327,16 @@
+ 
+   if (failed) return <p role="alert" className="muted">{props.failedText}</p>;
+   return (
+-    <div className="map-wrap">
++    <div className={`map-wrap${base === "sat" ? " map-sat" : ""}`}>
+       <div ref={box} className="map-box" role="region" aria-label={props.ariaLabel} />
++      {sat && ready && (
++        <div className="map-base" role="group" aria-label={`${props.mapLabel ?? "Map"} / ${props.satLabel ?? "Satellite"}`}>
++          <button type="button" aria-pressed={base === "map"} onClick={() => { setBase("map"); setSatError(false); }}>{props.mapLabel ?? "Map"}</button>
++          <button type="button" aria-pressed={base === "sat"} onClick={() => { setSatError(false); setBase("sat"); }}>{props.satLabel ?? "Satellite"}</button>
++        </div>
++      )}
++      {base === "sat" && props.satNote && <p className="muted map-sat-note" role="status">{props.satNote}</p>}
++      {base === "sat" && satError && <p className="map-sat-note" role="alert">{props.satFailedText ?? "Satellite imagery could not be loaded."}</p>}
+       {props.picking && <p className="map-hint" role="status">{props.hint}</p>}
+     </div>
+   );
+--- a/frontend/src/components/VehiclePositions.tsx
++++ b/frontend/src/components/VehiclePositions.tsx
+@@ -270,7 +270,8 @@
+           <p className="muted">{t("map.help")}</p>
+           <Suspense fallback={<p className="muted" role="status">{t("map.loading")}</p>}>
+             <VehicleMap config={mapInfo.data} vehicles={mapVehicles} zones={mapZones} trail={mapTrail} draft={showDraft ? draft : null} picking={picking}
+-              onPick={onPick} onMoveCorner={onMoveCorner} fitKey={vehicle || "fleet"} lang={lang} ariaLabel={t("map.aria")} hint={draft.shape === "polygon" ? t("map.hintPolygon") : t("map.hintCircle")} failedText={t("map.failed")} />
++              onPick={onPick} onMoveCorner={onMoveCorner} fitKey={vehicle || "fleet"} lang={lang} ariaLabel={t("map.aria")} hint={draft.shape === "polygon" ? t("map.hintPolygon") : t("map.hintCircle")} failedText={t("map.failed")}
++              mapLabel={t("map.base.map")} satLabel={t("map.base.sat")} satNote={t("map.satNote")} satFailedText={t("map.satFailed")} />
+           </Suspense>
+         </section>
+       )}
+--- a/frontend/src/i18n/en.ts
++++ b/frontend/src/i18n/en.ts
+@@ -2658,7 +2658,11 @@
+   "veh.tab.register": "Register",
+   "veh.tab.tracking": "Tracking",
+   "map.title": "Map",
+-  "map.help": "Latest vehicle positions, route trail of the selected vehicle, and zones. The map is served from this system: nothing is requested from other websites.",
++  "map.help": "Latest vehicle positions, route trail of the selected vehicle, and zones. The map itself is served from this system: nothing is requested from other websites unless you switch to Satellite.",
++  "map.base.map": "Map",
++  "map.base.sat": "Satellite",
++  "map.satNote": "Satellite view loads its pictures from an outside provider, so your browser contacts that website while it is on. Switch back to Map to stop.",
++  "map.satFailed": "The satellite pictures could not be loaded (the provider may be unreachable or blocked). Switch back to Map.",
+   "map.loading": "Loading the map…",
+   "map.aria": "Map of vehicle positions and zones",
+   "map.hintCircle": "Click the map to place the centre of the zone. Drag the + to move it.",
+--- a/frontend/src/i18n/so.ts
++++ b/frontend/src/i18n/so.ts
+@@ -2662,7 +2662,11 @@
+   "veh.tab.register": "Diiwaanka",
+   "veh.tab.tracking": "La socodka",
+   "map.title": "Khariidad",
+-  "map.help": "Meelihii ugu dambeeyay ee gawaarida, jidka gaariga la doortay, iyo aagagga. Khariidadda waxaa laga bixiyaa nidaamkan: mareegaha kale waxba looma weydiisto.",
++  "map.help": "Meelihii ugu dambeeyay ee gawaarida, jidka gaariga la doortay, iyo aagagga. Khariidadda lafteeda waxaa laga bixiyaa nidaamkan: mareegaha kale waxba looma weydiisto ilaa aad u beddesho Dayax-gacmeed.",
++  "map.base.map": "Khariidad",
++  "map.base.sat": "Dayax-gacmeed",
++  "map.satNote": "Muuqaalka dayax-gacmeedku sawirradiisa wuxuu ka soo qaadaa bixiye dibadda ah, sidaas darteed browserkaagu wuxuu la xiriiraa mareeggaas inta uu shidan yahay. U laabo Khariidad si uu u joogsado.",
++  "map.satFailed": "Sawirrada dayax-gacmeedka lama soo rari karin (bixiyaha waa laga yaabaa inuusan la heli karin ama la xiray). U laabo Khariidad.",
+   "map.loading": "Khariidadda waa la soo rarayaa…",
+   "map.aria": "Khariidad goobaha gawaarida iyo aagagga",
+   "map.hintCircle": "Guji khariidadda si aad u dhigto xarunta aagga. Jiid + si aad u dhaqaajiso.",
+--- a/frontend/src/pages/Vehicles.test.tsx
++++ b/frontend/src/pages/Vehicles.test.tsx
+@@ -35,7 +35,7 @@
+     const path = url.split("?")[0];
+     const body: unknown =
+       path.endsWith("/auth/csrf/") ? { csrf_token: "t" } :
+-      path.endsWith("/map/config/") ? { available: true, url: "/api/v1/map/puntland.pmtiles", bounds: [46.2, 6.5, 51.6, 13.6], attribution: "OSM", centre: [48.5, 8.4], zoom: 7, max_zoom: 14 } :
++      path.endsWith("/map/config/") ? { available: true, url: "/api/v1/map/puntland.pmtiles", bounds: [46.2, 6.5, 51.6, 13.6], attribution: "OSM", centre: [48.5, 8.4], zoom: 7, max_zoom: 14, satellite: null } :
+       path.endsWith("/vehicle-tracking/silent/") ? { hours: 24, vehicles: [], trackers: [] } :
+       path.endsWith("/vehicle-tracking/trail/") ? { points: [], count: 0, truncated: false, distance_km: 0 } :
+       path.endsWith("/vehicle-tracking/geofences/") || path.endsWith("/vehicle-tracking/geofence-events/") ? { results: [] } :
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -959,6 +959,13 @@
+ .map-veh-label { padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.92); color: var(--navy); font-size: .72rem; font-weight: 600; white-space: nowrap; border: 1px solid rgba(20,38,61,.25); }
+ .map-corner { width: 24px; height: 24px; border-radius: 50%; background: #2B6CB0; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); color: #fff; font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: grab; }
+ .map-place { pointer-events: none; color: #3b3f46; font-size: .72rem; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
++.map-base { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
++.map-base button { appearance: none; border: 0; margin: 0; padding: 6px 12px; font: inherit; font-size: .85rem; background: #fff; color: #14263D; cursor: pointer; }
++.map-base button + button { border-left: 1px solid #cfd8e3; }
++.map-base button[aria-pressed="true"] { background: var(--navy, #14263D); color: #fff; font-weight: 600; }
++.map-base button:focus-visible { outline: 2px solid #C6A15B; outline-offset: -2px; }
++.map-sat-note { margin: 6px 0 0; font-size: .85rem; }
++.map-sat .map-place { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 4px #000; }
+ .map-place-0 { font-size: .95rem; font-weight: 700; }
+ .map-place-1 { font-size: .85rem; font-weight: 600; }
+ .maplibregl-popup-content { color: #14263D; font-size: .85rem; }

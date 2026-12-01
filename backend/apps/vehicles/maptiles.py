@@ -37,8 +37,11 @@ class MapConfigView(APIView):
     def get(self, request):
         p = tiles_path()
         ok = _allowed(request.user) and p.is_file()
+        sat = None
+        if settings.MAP_SATELLITE_URL:  # optional outside imagery; the browser only contacts it after the user picks "Satellite"
+            sat = {"url": settings.MAP_SATELLITE_URL, "attribution": settings.MAP_SATELLITE_ATTRIBUTION, "max_zoom": settings.MAP_SATELLITE_MAX_ZOOM}
         return Response({"available": bool(ok), "url": "/api/v1/map/puntland.pmtiles", "bounds": BOUNDS, "attribution": ATTRIBUTION,
-                        "centre": [48.4845, 8.4054], "zoom": 7, "max_zoom": 14})
+                        "centre": [48.4845, 8.4054], "zoom": 7, "max_zoom": 14, "satellite": sat})
 
 
 class MapTilesView(APIView):

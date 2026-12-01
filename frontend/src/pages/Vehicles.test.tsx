@@ -35,7 +35,7 @@ beforeEach(() => {
     const path = url.split("?")[0];
     const body: unknown =
       path.endsWith("/auth/csrf/") ? { csrf_token: "t" } :
-      path.endsWith("/map/config/") ? { available: true, url: "/api/v1/map/puntland.pmtiles", bounds: [46.2, 6.5, 51.6, 13.6], attribution: "OSM", centre: [48.5, 8.4], zoom: 7, max_zoom: 14 } :
+      path.endsWith("/map/config/") ? { available: true, url: "/api/v1/map/puntland.pmtiles", bounds: [46.2, 6.5, 51.6, 13.6], attribution: "OSM", centre: [48.5, 8.4], zoom: 7, max_zoom: 14, satellite: null } :
       path.endsWith("/vehicle-tracking/silent/") ? { hours: 24, vehicles: [], trackers: [] } :
       path.endsWith("/vehicle-tracking/trail/") ? { points: [], count: 0, truncated: false, distance_km: 0 } :
       path.endsWith("/vehicle-tracking/geofences/") || path.endsWith("/vehicle-tracking/geofence-events/") ? { results: [] } :

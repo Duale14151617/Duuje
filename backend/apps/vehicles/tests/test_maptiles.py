@@ -48,6 +48,11 @@ class MapTilesTests(VehicleBase):
         c = self.officer.get("/api/v1/map/config/").data
         self.assertTrue(c["available"])
         self.assertEqual(len(c["bounds"]), 4)
+        self.assertEqual(set(c["satellite"]), {"url", "attribution", "max_zoom"})  # default provider is on
+
+    def test_satellite_can_be_switched_off(self):
+        with override_settings(MAP_SATELLITE_URL=""):
+            self.assertIsNone(self.officer.get("/api/v1/map/config/").data["satellite"])
         self.file.unlink()
         self.assertFalse(self.officer.get("/api/v1/map/config/").data["available"])
         self.assertEqual(self.officer.get(TILES).status_code, 404)

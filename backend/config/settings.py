@@ -228,6 +228,25 @@ ENABLE_API_DOCS = env_bool("ENABLE_API_DOCS", DEBUG)
 # Self-hosted Puntland map (PMTiles). Default: backend/mapdata/puntland.pmtiles. Set MAP_TILES_FILE to use a file elsewhere (e.g. a Render disk).
 MAP_TILES_FILE = os.environ.get("MAP_TILES_FILE", "").strip()
 
+# Optional satellite view: the ONE place the map contacts another website, and only after a user switches the map to "Satellite".
+# MAP_SATELLITE_URL is an https raster-tile template with {z}/{x}/{y}. Set it to an empty value to switch the satellite view off.
+# Check the provider's terms (and whether it needs an API key in the URL) before production use.
+MAP_SATELLITE_URL = os.environ.get("MAP_SATELLITE_URL", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}").strip()
+MAP_SATELLITE_ATTRIBUTION = os.environ.get("MAP_SATELLITE_ATTRIBUTION", "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community").strip()
+try:
+    MAP_SATELLITE_MAX_ZOOM = max(1, min(int(os.environ.get("MAP_SATELLITE_MAX_ZOOM", "17")), 19))
+except ValueError:
+    MAP_SATELLITE_MAX_ZOOM = 17
+# Only a plain https template is accepted; anything else disables the satellite view. MAP_SATELLITE_ORIGIN feeds the page's CSP.
+MAP_SATELLITE_ORIGIN = ""
+if MAP_SATELLITE_URL:
+    from urllib.parse import urlsplit as _urlsplit
+    _u = _urlsplit(MAP_SATELLITE_URL.replace("{", "x").replace("}", "x"))
+    if _u.scheme == "https" and _u.hostname and not _u.username and "{z}" in MAP_SATELLITE_URL and "{x}" in MAP_SATELLITE_URL and "{y}" in MAP_SATELLITE_URL:
+        MAP_SATELLITE_ORIGIN = f"https://{_u.netloc}"
+    else:
+        MAP_SATELLITE_URL = ""
+
 # ---- Sign-in security and system health ------------------------------------------------------------------------------------------------
 SAMPLE_DATA_ON = env_bool("ARMYHQ_SAMPLE_MODE", False)  # shown by the health check: sample data must be off in production
 BACKUP_HEARTBEAT_TOKEN = os.environ.get("BACKUP_HEARTBEAT_TOKEN", "")  # the nightly backup job reports in with this
