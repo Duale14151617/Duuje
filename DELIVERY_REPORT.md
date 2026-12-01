@@ -3,9 +3,10 @@
 
 # Delivery report: payroll, survivor benefits, read-auditing (backend slice)
 
-**Status: written and syntax-checked only. NOT run.** Django and a database were not available in the build environment
-(no network), so no migration, test or API call has been executed. Nothing below should be treated as verified until
-`python manage.py migrate && python manage.py seed_reference_data && python manage.py test` passes on your side.
+**Status when written: written and syntax-checked only. NOT run.** Django and a database were not available in the build environment
+(no network), so no migration, test or API call had been executed.
+*Update, December 2026: the system has since been deployed and run on Render, and the project owner reports that it works. This report is
+otherwise left as it was written.*
 
 ## What already existed (reused, not rebuilt)
 - Report workflow: Submission -> under_review -> approved / returned / rejected, immutable revisions and approval actions,
