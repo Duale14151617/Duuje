@@ -26,10 +26,11 @@ describe("dates", () => {
     expect(toDate("nope")).toBeNull();
   });
   it("uses one shape in both languages", () => {
-    expect(formatDay("2026-11-20", "en")).toBe("20 Nov 2026");
-    expect(formatDateTime(new Date(2026, 10, 20, 9, 5), "en")).toBe("20 Nov 2026, 09:05");
+    expect(formatDay("2026-11-20", "en")).toBe("20 NOV 2026");
+    expect(formatDateTime(new Date(2026, 10, 20, 9, 5), "en")).toBe("20 NOV 2026 · 0905");
     expect(formatLongDate("2026-11-20", "en")).toBe("Friday 20 November 2026");
     expect(formatDay("2026-11-20", "so")).toMatch(/^20 \S+ 2026$/);
+    expect(formatDay("2026-12-01", "en")).toBe("01 DEC 2026");
     expect(formatDay("garbage", "en")).toBe("");
   });
 });

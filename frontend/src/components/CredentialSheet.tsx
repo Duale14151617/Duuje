@@ -1,3 +1,4 @@
+import { RankBadge } from "./RankInsignia";
 import { photoUrl } from "../api/client";
 import { brand, emblemName } from "../lib/brand";
 import { useI18n } from "../i18n";
@@ -47,7 +48,7 @@ export function IdCardSheet({ doc }: { doc: CredentialDoc }) {
           {doc.personnel_id ? <img className="idphoto" src={photoUrl(doc.personnel_id, 0)} alt="" /> : <div className="idphoto" />}
           <dl>
             <div><dt>{s.name}</dt><dd className="idname">{snap.full_name}</dd></div>
-            <div><dt>{s.rank}</dt><dd>{pick("rank_en", "rank_so")}</dd></div>
+            <div><dt>{s.rank}</dt><dd><RankBadge rank={{ name_en: snap.rank_en, name_so: snap.rank_so }} label={pick("rank_en", "rank_so")} height={30} /></dd></div>
             <div><dt>{s.number}</dt><dd>{snap.service_number || "-"}</dd></div>
             <div><dt>{s.unit}</dt><dd>{pick("unit_en", "unit_so")}</dd></div>
             <div><dt>{s.valid}</dt><dd>{doc.expires_on ?? "-"}</dd></div>

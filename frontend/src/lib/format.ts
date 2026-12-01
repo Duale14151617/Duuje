@@ -6,7 +6,7 @@
  *   (a bare `toLocaleString()` does, which is how two officers can see the same figure written two ways).
  * - Money is "amount currency": 1,234.50 USD. Always two decimals; the currency code is never dropped or guessed.
  * - Dates follow the interface language when the browser has its data (Somali month names), else fall back to English; the shape is
- *   always the same: 20 Nov 2026, 20 Nov 2026, 11:45 (24-hour).
+ *   always the same: 20 NOV 2026, 20 NOV 2026 · 1145 (24-hour).
  * - A bare calendar date ("2026-11-20") is read as that day in the person's own calendar, never shifted by a time zone.
  */
 
@@ -61,10 +61,11 @@ export function toDate(value: string | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-interface Shape { weekday?: "long" | "short"; month: "long" | "short"; year?: boolean; time?: boolean }
+interface Shape { weekday?: "long" | "short"; month: "long" | "short"; year?: boolean; time?: boolean; mil?: boolean }
 
-/** Writes a date as "[weekday] day month [year][, hh:mm]" in that fixed order whatever the language, using the locale only for the
- *  words (month and weekday names). Somali browser data would otherwise put the month first and the shape would differ by language. */
+/** Writes a date as "[weekday] DD MON [YYYY][ · HHMM]" in that fixed order whatever the language, using the locale only for the
+ *  words (month and weekday names). Full dates and date-times (formatDay, formatDateTime) use the military style: upper-case month, 24-hour time
+ *  without a colon, "01 DEC 2026 · 1430". Long dates and chart labels keep normal capitals. */
 function compose(value: string | Date | null | undefined, lang: string, shape: Shape): string {
   const d = toDate(value);
   if (!d) return "";
@@ -73,25 +74,28 @@ function compose(value: string | Date | null | undefined, lang: string, shape: S
     for (const part of new Intl.DateTimeFormat(dateLocale(lang), {
       weekday: shape.weekday, day: "numeric", month: shape.month, year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     }).formatToParts(d)) p[part.type] = part.value;
-    const date = [p.day, p.month, shape.year === false ? "" : p.year].filter(Boolean).join(" ");
+    const short = !!shape.mil;
+    const day = short ? p.day.padStart(2, "0") : p.day;
+    const month = short ? p.month.replace(/\.$/, "").toLocaleUpperCase(dateLocale(lang)) : p.month;
+    const date = [day, month, shape.year === false ? "" : p.year].filter(Boolean).join(" ");
     const text = [shape.weekday ? p.weekday : "", date].filter(Boolean).join(" ");
-    return shape.time ? `${text}, ${p.hour}:${p.minute}` : text;
+    return shape.time ? (short ? `${text} · ${p.hour}${p.minute}` : `${text}, ${p.hour}:${p.minute}`) : text;
   } catch { return d.toDateString(); }
 }
 
-/** 20 Nov 2026 */
-export const formatDay = (value: string | Date | null | undefined, lang: string): string => compose(value, lang, { month: "short" });
+/** 20 NOV 2026 */
+export const formatDay = (value: string | Date | null | undefined, lang: string): string => compose(value, lang, { month: "short", mil: true });
 
-/** 20 Nov 2026, 11:45 (24-hour) */
+/** 20 NOV 2026 · 1145 (24-hour) */
 export const formatDateTime = (value: string | Date | null | undefined, lang: string): string =>
-  compose(value, lang, { month: "short", time: true });
+  compose(value, lang, { month: "short", time: true, mil: true });
 
-/** 11:45 (24-hour) */
+/** 1145 (24-hour, no colon) */
 export function formatTime(value: string | Date | null | undefined, lang: string): string {
   const d = toDate(value);
   if (!d) return "";
-  try { return new Intl.DateTimeFormat(dateLocale(lang), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d); }
-  catch { return d.toTimeString().slice(0, 5); }
+  try { return new Intl.DateTimeFormat(dateLocale(lang), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).filter((x) => x.type === "hour" || x.type === "minute").map((x) => x.value).join(""); }
+  catch { return d.toTimeString().slice(0, 5).replace(":", ""); }
 }
 
 /** Friday 20 November 2026 */

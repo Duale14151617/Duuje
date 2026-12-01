@@ -1,3 +1,4 @@
+import { RankBadge } from "../components/RankInsignia";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Branch, Page, Rank } from "../api/types";
@@ -148,7 +149,7 @@ export function Ranks() {
           <li key={r.id} className="item">
             <div className="row row-between">
               <div>
-                <h2>{r.code} {name(r)}</h2>
+                <h2><RankBadge rank={r} label={`${r.code} ${name(r)}`} height={40} /></h2>
                 <span className="muted">
                   {branchName(r.branch)} · {t(`cat.${r.category}` as Key)} · {t("ranks.position")} {r.sort_order}
                   {!r.name_so && <> · {t("ranks.translationPending")}</>}

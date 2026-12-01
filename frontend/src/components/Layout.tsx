@@ -14,6 +14,7 @@ import { Icon, type IconName } from "./Icon";
 import { useMedia } from "./useMedia";
 import { InstallButton } from "../pwa/install";
 import { ThemeToggle } from "../theme/ThemeToggle";
+import { exportStamp, setExportStamp } from "../lib/exportStamp";
 
 const SIDEBAR_KEY = "armyhq.sidebar";
 const GROUPS_KEY = "armyhq.navgroups"; // names of the sidebar sections the user has folded away
@@ -29,6 +30,9 @@ const SUB_HUBS: { id: string; label: Key; tabs: string[] }[] = [
   { id: "weapons", label: "nav.hub.weapons", tabs: ["/weapons", "/inventories", "/holdings"] },
   { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/equipment"] },
 ];
+
+/** Pages that hold pay, weapons, medical, identity or account data get the stricter marking. */
+const RESTRICTED_PATHS = ["/payroll", "/survivors", "/fitness", "/weapons", "/inventories", "/holdings", "/ammunition", "/accountability", "/ammo-control", "/credentials", "/users", "/audit"];
 
 /** Which section each sidebar entry sits in; sections with no visible entry are not drawn. `title` is absent for the top block. */
 const NAV_SECTIONS: { key: string; title?: Key; to: string[] }[] = [
@@ -48,6 +52,12 @@ export function Layout() {
   const location = useLocation();
   const unread = useFetch<{ count: number }>("/notifications/unread-count/", { at: location.pathname });
   const count = unread.data?.count ?? 0;
+  // every CSV and PDF taken out of the system carries who took it and when (see lib/exportStamp.ts)
+  const roleName = me?.assignments[0] ? name(me.assignments[0].role) : "";
+  useEffect(() => {
+    setExportStamp(me ? () => exportStamp(me, roleName) : null);
+    return () => setExportStamp(null);
+  }, [me, roleName]);
   const logisticsAny = ["logistics.view", "logistics.restricted", "logistics.configure", "logistics.approve", "logistics.restricted_approve", "logistics.report"].some(can);
   const peopleView = can("personnel.view") || can("personnel.view_team");
 
@@ -192,6 +202,7 @@ export function Layout() {
 
   // the icon rail has no room for section headings, so it shows every page with a thin divider between sections
   const rail = collapsed && !isMobile;
+  const restricted = RESTRICTED_PATHS.some((to) => location.pathname === to || location.pathname.startsWith(`${to}/`));
   const isHere = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(`${to}/`));
   const placed = new Set(NAV_SECTIONS.flatMap((sec) => sec.to));
   const sections = [
@@ -218,6 +229,9 @@ export function Layout() {
 
   return (
     <div className={`shell${collapsed ? " sb-collapsed" : ""}`}>
+      <div className={`cls-banner${restricted ? " restricted" : ""}`} role="note">
+        <strong>{t(restricted ? "cls.restricted" : "cls.official")}</strong><span className="cls-notice"> · {t("cls.notice")}</span>
+      </div>
       <header className="topbar">
         <div className="topbar-start">
           <button ref={menuBtn} type="button" className="icon-btn menu-btn" onClick={() => setOpen(true)}
@@ -337,6 +351,7 @@ export function Layout() {
         </CrumbProvider>
       </main>
       <footer className="muted small" style={{ textAlign: "center", padding: "1rem" }}>{t("app.name")} · {t("app.footer")}</footer>
+      <div className={`cls-banner bottom${restricted ? " restricted" : ""}`} role="note"><strong>{t(restricted ? "cls.restricted" : "cls.official")}</strong></div>
       <StepUpDialog />
     </div>
   );

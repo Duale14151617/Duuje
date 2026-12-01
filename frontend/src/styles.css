@@ -120,7 +120,7 @@ button.sidebar-backdrop { position: fixed; inset: 0; z-index: 19; width: 100%; m
   .topbar .menu-btn, .sidebar .nav-brand, .sidebar .nav-close, button.sidebar-backdrop { display: none; }
   .sidebar { width: var(--sb-w); transform: none; visibility: visible; box-shadow: none; transition: width .15s ease; }
   .nav-head { min-height: 4.5rem; border-bottom: 0; justify-content: flex-end; padding: 0 .75rem; }
-  .topbar, .scope-strip, .preview-banner { margin-left: calc(-1 * var(--sb-w)); padding-left: calc(var(--sb-w) + 1rem); }
+  .topbar, .scope-strip, .preview-banner, .cls-banner { margin-left: calc(-1 * var(--sb-w)); padding-left: calc(var(--sb-w) + 1rem); }
   .topbar { padding-right: 1.5rem; }
   .sb-collapsed .nav-head { justify-content: center; padding: 0; }
   .sb-collapsed .nav a { justify-content: center; padding: 0; }
@@ -1013,3 +1013,25 @@ dialog.stepup::backdrop { background: rgba(13, 21, 34, .6); }
 .sec-feed .tab-panel { padding-top: .25rem; }
 @media (max-width: 959px) { .sec-split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 479px) { .sec-chart-head .range-switch { width: 100%; } .work-row .mini-list { margin-left: 0; } }
+
+/* ---- classification banner: slim bar above and below every page ---- */
+.cls-banner { background: var(--chrome); color: var(--gold); border-bottom: 1px solid rgba(226,179,60,.35); padding: .2rem 1rem; text-align: center;
+  font-size: .6875rem; letter-spacing: .14em; line-height: 1.5; text-transform: uppercase; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cls-banner .cls-notice { color: rgba(255,255,255,.75); letter-spacing: .04em; text-transform: none; }
+.cls-banner.restricted { background: #6b1a1a; color: #fff; border-bottom-color: rgba(255,255,255,.3); }
+.cls-banner.restricted .cls-notice { color: rgba(255,255,255,.85); }
+.cls-banner.bottom { border-bottom: 0; border-top: 1px solid rgba(226,179,60,.35); }
+@media (max-width: 599px) { .cls-banner .cls-notice { display: none; } }
+
+/* ---- rank insignia ---- */
+.rank-badge { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; vertical-align: middle; }
+.rank-insignia { flex: 0 0 auto; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.chip .rank-badge { gap: .35rem; }
+
+/* ---- Commander-in-Chief portrait in the dashboard header ---- */
+.dash-top-end { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; }
+.cic { display: flex; align-items: center; gap: .65rem; margin: 0; padding: .3rem .75rem .3rem .3rem; background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--gold-strong); border-radius: 10px; }
+.cic img { width: 3.25rem; height: 4rem; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--gold-strong); flex: 0 0 auto; }
+.cic figcaption { display: grid; line-height: 1.3; min-width: 0; }
+.cic figcaption span { font-size: var(--fs-sm); color: var(--slate); }
+@media (max-width: 599px) { .cic img { width: 2.5rem; height: 3.1rem; } .dash-top-end { width: 100%; justify-content: space-between; } }

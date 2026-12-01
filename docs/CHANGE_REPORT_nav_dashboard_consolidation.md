@@ -28,3 +28,10 @@ Code: `ActionWorkloadPanel`, `PersonnelScopePanel`, `SecurityAuditPanel` in `src
 
 ## Translations
 Fifteen new keys in `en.ts` and `so.ts` (`nav.tab.*`, `nav.attendanceRoster`, `dash.actionWorkload`, `dash.fleetLogistics`, `dash.securityAudit`, and related). The Somali text is a draft for translator review, like the rest of `so.ts`.
+
+## Official look (classification, dates, insignia, export stamps)
+- **Classification banner:** a slim bar above and below every page. "OFFICIAL USE ONLY" everywhere; "CONFIDENTIAL · RESTRICTED ACCESS" (red) on payroll, survivors, fitness, weapons, ammunition, ID cards, users and audit pages (`RESTRICTED_PATHS` in `Layout.tsx`). It prints.
+- **Dates:** `formatDay` and `formatDateTime` now give `01 DEC 2026` and `01 DEC 2026 · 1430` (`lib/format.ts`). Long dates and chart labels are unchanged.
+- **Rank insignia:** `components/RankInsignia.tsx` draws shoulder boards as SVG from the rank name, then the `PA-01..PA-18` code. Used on the personnel list, profile, service summary, Ranks page and ID card. Unknown ranks show text only. The Commander of the Puntland Defense Forces appointment wears the Brigadier General board; the President / Commander-in-Chief wears the highest board (crest, three stars, crossed swords), a provisional design until the institution supplies the official one.
+- **Export stamps:** PDFs built in the browser get a diagonal "name (username) - role - date UTC" watermark on every page. CSV exports from the server get a final line `OFFICIAL USE ONLY - exported by ...` (`lib/exportStamp.ts`, `api/client.ts`).
+- Not covered: PDFs built by the server (for example the unit report) carry no watermark, and the stamps are added in the browser, so a person calling the API directly would not get them. A server-side stamp would close that.

@@ -2950,4 +2950,9 @@ export const en = {
   "dash.events7d": "Events, last 7 days",
   "dash.auditView": "Audit view",
   "dash.personnelScope": "Personnel & scope",
+  "cls.official": "OFFICIAL USE ONLY",
+  "cls.restricted": "CONFIDENTIAL · RESTRICTED ACCESS",
+  "cls.notice": "Authorised use only. All activity is logged.",
+  "dash.cicTitle": "President · Commander-in-Chief",
+  "dash.cicAlt": "Portrait of Said Abdullahi Deni, President and Commander-in-Chief",
 } as const;

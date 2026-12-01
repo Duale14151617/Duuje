@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Official look.** Classification banner on every page (stricter on restricted pages), military date style (`01 DEC 2026 · 1430`), rank insignia on personnel lists, profiles, the Ranks page and ID cards, and a who-and-when watermark on exported PDFs and CSV files.
 - **Navigation and dashboard consolidation.** Units, Personnel, Attendance & Roster, Reports and Logistics are one sidebar entry each with tabs inside; the dashboard's overlapping cards are merged into Action & Workload, Personnel & scope, Fleet & Logistics and Security & audit activity. No route, permission or data binding removed. See `docs/CHANGE_REPORT_nav_dashboard_consolidation.md`.
 - **QR code for two-step sign-in setup.** The setup screen now shows a QR code to scan with an authenticator app (the typed key and link remain). Built in (`lib/qr.ts`, no new package), verified by decoding generated codes with an independent decoder.
 - **Password strength meter** under every new-password field (change password, forced change, reset). Guidance only; the server still enforces the rules.

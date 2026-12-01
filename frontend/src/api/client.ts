@@ -1,3 +1,5 @@
+import { currentExportStamp } from "../lib/exportStamp";
+
 let csrfToken = "";
 
 export interface FieldError { message: string; code: string }
@@ -212,7 +214,15 @@ async function downloadFileOnce(path: string, query: Record<string, string>, fil
     throw new ApiError(res.status, (await res.json().catch(() => null)) as ErrorBody | null);
   }
   if ((res.headers.get("content-type") ?? "").toLowerCase().includes("html")) throw unreachable();
-  const url = URL.createObjectURL(await res.blob());
+  let blob = await res.blob();
+  const stamp = accept.includes("csv") ? currentExportStamp() : null;
+  if (stamp) {
+    // a last line after the data, so a spreadsheet shows who exported the file and when; the rows above are untouched
+    const body = await blob.text();
+    const note = `OFFICIAL USE ONLY - exported by ${stamp}`.replace(/"/g, '""');
+    blob = new Blob([body.endsWith("\n") ? body : `${body}\r\n`, `\r\n"${note}"\r\n`], { type: blob.type || "text/csv" });
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

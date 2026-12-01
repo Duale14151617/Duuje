@@ -1,3 +1,4 @@
+import { RankBadge } from "./RankInsignia";
 import { Link } from "react-router-dom";
 import type { HistoryEntry, Page, Person, TrainingRec } from "../api/types";
 import { useFetch } from "../api/useFetch";
@@ -43,7 +44,7 @@ export function ServiceRecordTab({ person, history, canManage }: { person: Perso
         <dl className="kv">
           <div><dt>{t("pers.serviceNumber")}</dt><dd>{person.service_number ?? "-"}</dd></div>
           <div><dt>{t("pers.branch")}</dt><dd>{name(person.branch)}</dd></div>
-          <div><dt>{t("pers.rank")}</dt><dd>{person.rank.code} {name(person.rank)}</dd></div>
+          <div><dt>{t("pers.rank")}</dt><dd><RankBadge rank={person.rank} label={`${person.rank.code} ${name(person.rank)}`} height={34} /></dd></div>
           <div><dt>{t("pers.unit")}</dt><dd>{name(person.org_unit)}</dd></div>
           <div><dt>{t("pers.status")}</dt><dd><Chip tone={statusTone(person.status)}>{t(`pstatus.${person.status}` as Key)}</Chip></dd></div>
           {canManage && <div><dt>{t("pf.enlistment")}</dt><dd>{profile.data?.enlistment_date || "-"}</dd></div>}

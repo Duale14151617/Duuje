@@ -1,3 +1,4 @@
+import { RankBadge } from "../components/RankInsignia";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api, downloadCsv, fetchAll, photoUrl, upload } from "../api/client";
@@ -85,7 +86,7 @@ export function PersonnelList() {
     { id: "name", header: t("pers.fullName"), width: 240, locked: true, sort: (p) => p.full_name,
       cell: (p) => <Link to={`/personnel/${p.id}`}>{p.full_name}</Link> },
     { id: "service", header: t("pers.serviceNumber"), width: 140, sort: (p) => p.service_number, cell: (p) => p.service_number ?? "-" },
-    { id: "rank", header: t("pers.rank"), width: 190, sort: (p) => p.rank.code, cell: (p) => `${p.rank.code} ${name(p.rank)}` },
+    { id: "rank", header: t("pers.rank"), width: 190, sort: (p) => p.rank.code, cell: (p) => <RankBadge rank={p.rank} label={`${p.rank.code} ${name(p.rank)}`} height={26} /> },
     { id: "unit", header: t("pers.unit"), width: 230, sort: (p) => name(p.org_unit),
       cell: (p) => <>{name(p.org_unit)}{unitType(p) ? <span className="cell-sub">{unitType(p)}</span> : null}</> },
     { id: "department", header: t("dept.department"), width: 190, sort: (p) => (p.department ? name(p.department) : null),
@@ -344,7 +345,7 @@ export function PersonnelDetail() {
             <h1>{p.full_name}</h1>
             <div className="pf-badges">
               <Chip tone={statusTone(p.status)}>{t(`pstatus.${p.status}` as Key)}</Chip>
-              <Chip>{p.rank.code} {name(p.rank)}</Chip>
+              <Chip><RankBadge rank={p.rank} label={`${p.rank.code} ${name(p.rank)}`} height={22} /></Chip>
             </div>
             <p className="pf-meta">
               <span>{t("pers.serviceNumber")}: <b>{p.service_number ?? "-"}</b></span>

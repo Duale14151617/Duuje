@@ -2954,4 +2954,9 @@ export const so: Record<keyof typeof en, string> = {
   "dash.events7d": "Dhacdooyinka, 7-dii maalmood ee la soo dhaafay",
   "dash.auditView": "Muuqaalka hubinta",
   "dash.personnelScope": "Shaqaalaha iyo baaxadda",
+  "cls.official": "ISTICMAAL RASMI AH OO KELIYA",
+  "cls.restricted": "SIR · GELID LAGU XADDIDAY",
+  "cls.notice": "Isticmaal la ogolyahay oo keliya. Dhaqdhaqaaq kasta waa la diiwaangeliyaa.",
+  "dash.cicTitle": "Madaxweyne · Taliyaha Sare ee Ciidamada",
+  "dash.cicAlt": "Sawirka Said Abdullahi Deni, Madaxweynaha iyo Taliyaha Sare ee Ciidamada",
 };

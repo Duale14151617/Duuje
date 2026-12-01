@@ -20,6 +20,8 @@ export interface PdfBrand {
   referenceLabel: string;
   generatedByLabel: string;
   generatedBy: string;
+  /** Diagonal text repeated behind the content of every page (who exported it, when). Omit for none. */
+  watermark?: string;
   /** Baseline JPEG of the crest (see lib/crest.ts); the header is drawn without it when absent. */
   crest?: { jpeg: Uint8Array; width: number; height: number };
 }
@@ -231,6 +233,21 @@ export function buildPdf(doc: PdfDoc): Uint8Array {
     text(label, PW - M - textWidth(label, 8, false), M - 6, 8, false, 0.45);
     if (footer) text(footer, M, M - 6, 8, false, 0.45);
   });
+
+  // watermark: drawn first, so the table and letterhead stay on top and it never hides a figure
+  if (brand?.watermark) {
+    const wm = encode(brand.watermark);
+    const room = 0.55 * Math.min(PW, PH) * Math.SQRT2;   // length of a 45 degree line that stays on the page, with margin for the side marks
+    const size = Math.min(20, (room * 20) / Math.max(1, textWidth(wm, 20, true)));
+    const w = textWidth(wm, size, true), c = Math.SQRT1_2, s = Math.SQRT1_2;
+    for (const p of pages) {
+      const marks = [-1, 0, 1].map((k) => {
+        const cx = PW / 2 - k * 150 * s, cy = PH / 2 + k * 150 * c;   // slide each mark along the line perpendicular to the text
+        return `BT ${fillOp(0.88)} /F2 ${num(size)} Tf ${num(c)} ${num(s)} ${num(-s)} ${num(c)} ${num(cx - (w / 2) * c)} ${num(cy - (w / 2) * s)} Tm (${esc(wm)}) Tj ET`;
+      });
+      p.ops.unshift(...marks);
+    }
+  }
 
   // assemble the file
   const objs: string[] = [];

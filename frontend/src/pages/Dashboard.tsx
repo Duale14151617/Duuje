@@ -296,12 +296,18 @@ export function Dashboard() {
             <p className="muted dash-date">{formatLongDate(now, lang)} · {t("dash.todayHint")}</p>
           </div>
         </div>
-        {n && (
-          <ExportPdfButton filename="dashboard.pdf" build={() => ({
-            title: t("dash.title"),
-            sections: pdfSections.map((s) => ({ heading: s.title, columns: [{ header: "", width: 3 }, { header: "", width: 1, align: "right" as const }], rows: s.rows })),
-          })} />
-        )}
+        <div className="dash-top-end">
+          <figure className="cic">
+            <img src="/commander-in-chief.jpg" alt={t("dash.cicAlt")} width={64} height={80} />
+            <figcaption><b>Said Abdullahi Deni</b><span>{t("dash.cicTitle")}</span></figcaption>
+          </figure>
+          {n && (
+            <ExportPdfButton filename="dashboard.pdf" build={() => ({
+              title: t("dash.title"),
+              sections: pdfSections.map((s) => ({ heading: s.title, columns: [{ header: "", width: 3 }, { header: "", width: 1, align: "right" as const }], rows: s.rows })),
+            })} />
+          )}
+        </div>
       </div>
       <ErrorNotice error={error} />
       {loading && !n ? <Skeleton label={t("common.loading")} /> : body}

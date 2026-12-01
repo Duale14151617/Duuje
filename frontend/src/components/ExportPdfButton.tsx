@@ -4,6 +4,7 @@ import { brand, emblemName } from "../lib/brand";
 import { loadCrest } from "../lib/crest";
 import { useI18n } from "../i18n";
 import { downloadPdf, type PdfBrand, type PdfColumn, type PdfSection } from "../lib/pdf";
+import { exportStamp } from "../lib/exportStamp";
 import { ErrorNotice } from "./ui";
 
 export interface PdfContent {
@@ -33,7 +34,7 @@ export function ExportPdfButton({ build, filename, className = "secondary", disa
   /** Button text; defaults to "Export PDF". */
   label?: string;
 }) {
-  const { t, lang } = useI18n();
+  const { t, lang, name } = useI18n();
   const { me } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -50,6 +51,7 @@ export function ExportPdfButton({ build, filename, className = "secondary", disa
         referenceLabel: t("pdf.reference"),
         generatedByLabel: t("pdf.generatedBy"),
         generatedBy: me ? `${me.full_name} (${me.username})` : "-",
+        watermark: me ? exportStamp(me, me.assignments[0] ? name(me.assignments[0].role) : "") : undefined,
         crest: await loadCrest(brand.primary.img),
       };
       downloadPdf({
