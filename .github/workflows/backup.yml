@@ -27,7 +27,7 @@ jobs:
       NEON_URL: ${{ secrets.BACKUP_NEON_URL }}              # optional: Neon connection string for a live second copy
       HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}    # optional: the site address, e.g. https://policehq.onrender.com
       HEARTBEAT_TOKEN: ${{ secrets.BACKUP_HEARTBEAT_TOKEN }} # optional: same value as BACKUP_HEARTBEAT_TOKEN on Render
-      PG_VERSION: "16"                                      # match the Render database's PostgreSQL version
+      PG_VERSION: "18"                                      # match the Render database's PostgreSQL version
     steps:
       - name: Check settings
         run: |
