@@ -153,7 +153,8 @@ export default function VehicleMap(props: MapProps) {
         for (const f of map.querySourceFeatures("osm", { sourceLayer: "place" })) {
           const p = (f.properties ?? {}) as Record<string, unknown>;
           const cls = String(p.class ?? "");
-          const name = String(p.name ?? "");
+          // the tiles carry the name only as "name:latin" (see the PMTiles metadata), so read that first, then plain "name"
+          const name = String(p["name:latin"] ?? p.name ?? "");
           if (!name || !(cls in rankOf) || z < minZoom[cls] || f.geometry.type !== "Point") continue;
           const [lon, lat] = f.geometry.coordinates as [number, number];
           if (!b.contains([lon, lat]) || seen.has(name)) continue;
