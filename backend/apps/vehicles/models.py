@@ -567,3 +567,160 @@ class VehicleTracker(models.Model):
 
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("Vehicle register rows cannot be deleted.")
+
+
+class Watercourse(models.Model):
+    """A wadi or seasonal stream as a line on the map, with a warning distance around it. Loaded from map data (`import_watercourses`) or
+    drawn by headquarters. In the rainy season a vehicle reported within `buffer_m` of the line raises a flood warning. The bounding box
+    is kept so that a position only has to be compared with lines that could be near it. Switched off, never deleted: past warnings point at it."""
+
+    KINDS = ("wadi", "stream", "river", "other")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100, blank=True)
+    kind = models.CharField(max_length=10, default="wadi")
+    points = models.JSONField(default=list)  # [[lat, lon], ...], at least two points
+    buffer_m = models.PositiveIntegerField(default=200)
+    min_lat = models.FloatField()
+    min_lon = models.FloatField()
+    max_lat = models.FloatField()
+    max_lon = models.FloatField()
+    source = models.CharField(max_length=10, default="manual")  # "osm" (imported) or "manual"
+    osm_id = models.CharField(max_length=40, blank=True)
+    active = models.BooleanField(default=True)
+    version = models.PositiveIntegerField(default=1)
+    created_by_username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_watercourses"
+        ordering = ["name", "created_at"]
+        indexes = [models.Index(fields=["active", "min_lat", "max_lat"], name="vehwc_lat_idx"), models.Index(fields=["min_lon", "max_lon"], name="vehwc_lon_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Watercourses are switched off, not deleted.")
+
+
+class SeasonSetting(models.Model):
+    """The single row that says whether flood warnings are on: `auto` follows the calendar months in `rainy_months`, `on` and `off` override it.
+    Changed by headquarters (vehicles.configure); every change is audited."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    mode = models.CharField(max_length=4, default="auto")
+    rainy_months = models.JSONField(default=list)
+    note = models.CharField(max_length=300, blank=True)
+    updated_by_username = models.CharField(max_length=150, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_season_setting"
+
+
+class VehicleWadiStatus(models.Model):
+    """Whether a vehicle was last reported near a watercourse. A warning is made only when it changes from clear to near."""
+
+    vehicle = models.OneToOneField(Vehicle, primary_key=True, on_delete=models.PROTECT, related_name="wadi_status")
+    near = models.BooleanField(default=False)
+    watercourse = models.ForeignKey(Watercourse, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    distance_m = models.PositiveIntegerField(null=True, blank=True)
+    as_of = models.DateTimeField()
+
+    class Meta:
+        db_table = "vehicle_wadi_status"
+
+
+class WadiAlert(AppendOnlyModel):
+    """One warning: a vehicle reported near a watercourse during the rainy season. Append-only; keeps its own copy of the place and time."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="wadi_alerts")
+    watercourse = models.ForeignKey(Watercourse, on_delete=models.PROTECT, related_name="alerts")
+    occurred_at = models.DateTimeField()
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    distance_m = models.PositiveIntegerField()
+    position_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "vehicle_wadi_alerts"
+        ordering = ["-occurred_at", "-id"]
+        indexes = [models.Index(fields=["vehicle", "-occurred_at"], name="veh_wadialert_vehicle_idx"), models.Index(fields=["occurred_at"], name="veh_wadialert_time_idx")]
+
+
+class Convoy(models.Model):
+    """A group of vehicles moving together. While it is active the system watches its members: one that falls behind the others, one that
+    stays stopped while the others keep moving, and one that stops reporting. Members come from the vehicle register; positions come from the
+    position reports that already exist. It changes nothing about the vehicles themselves."""
+
+    STATES = ("planned", "active", "ended")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100)
+    org_unit = models.ForeignKey("organization.OrganizationalUnit", on_delete=models.PROTECT, related_name="+")
+    state = models.CharField(max_length=8, default="planned")
+    lead_vehicle = models.ForeignKey(Vehicle, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    max_gap_km = models.DecimalField(max_digits=5, decimal_places=2, default=3)        # a member this far from every other member has fallen behind
+    max_stop_minutes = models.PositiveSmallIntegerField(default=15)                    # stopped this long while the others moved
+    max_silence_minutes = models.PositiveSmallIntegerField(default=20)                 # no position for this long
+    note = models.CharField(max_length=300, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_by_username = models.CharField(max_length=150, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_convoys"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["state", "org_unit"], name="veh_convoy_state_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Convoys are ended, not deleted.")
+
+
+class ConvoyMember(models.Model):
+    """A vehicle in a convoy. Leaving sets `left_at`; the row stays. A vehicle can be in only one convoy at a time."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    convoy = models.ForeignKey(Convoy, on_delete=models.PROTECT, related_name="members")
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="convoy_memberships")
+    order = models.PositiveSmallIntegerField(default=0)
+    joined_at = models.DateTimeField(auto_now_add=True)
+    left_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "vehicle_convoy_members"
+        ordering = ["order", "joined_at"]
+        constraints = [models.UniqueConstraint(fields=["vehicle"], condition=Q(left_at__isnull=True), name="veh_convoy_one_active_per_vehicle"),
+                       models.UniqueConstraint(fields=["convoy", "vehicle"], condition=Q(left_at__isnull=True), name="veh_convoy_member_once")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Convoy members leave, they are not deleted.")
+
+
+class ConvoyAlert(models.Model):
+    """A problem in a convoy: `straggler`, `stopped` or `silent`. Opened when the condition starts, closed when it clears (or the
+    convoy ends). At most one open alert per convoy, vehicle and kind."""
+
+    KINDS = ("straggler", "stopped", "silent")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    convoy = models.ForeignKey(Convoy, on_delete=models.PROTECT, related_name="alerts")
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="convoy_alerts")
+    kind = models.CharField(max_length=10)
+    opened_at = models.DateTimeField()
+    closed_at = models.DateTimeField(null=True, blank=True)
+    close_reason = models.CharField(max_length=20, blank=True)  # "cleared", "ended" or "left"
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "vehicle_convoy_alerts"
+        ordering = ["-opened_at"]
+        indexes = [models.Index(fields=["convoy", "closed_at"], name="veh_convoyalert_open_idx")]
+        constraints = [models.UniqueConstraint(fields=["convoy", "vehicle", "kind"], condition=Q(closed_at__isnull=True), name="veh_convoy_one_open_alert")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Convoy alerts are closed, not deleted.")

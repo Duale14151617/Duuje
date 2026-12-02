@@ -36,6 +36,13 @@ POLICY = [
      "Paid to the verified beneficiaries of the soldier's survivor case, following the priority order, with the division according to Sharia law.", "confirmed", "priority_order_then_sharia_division"),
     ("arrears_entitlement_rules", "Arrears entitlement and limits",
      "Which unpaid periods are payable, and any time limit, is decided by Finance. Every claim is verified and approved individually; nothing expires or is forfeited automatically.", "confirmed", "finance_decides"),
+    ("integrity_checks", "Payroll integrity checks (review flags)",
+     "Switches on the review-only integrity rules: paid with no attendance/leave/roster/sign-in record, paid while absent every day, paid for a month of approved unpaid leave, shared phone numbers, shared payee accounts. Flags are questions for a reviewer; they never block, hold or change a payment. Enter 'enabled' to switch on after the data owners have reviewed the rule list.",
+     "unconfirmed", ""),
+    ("integrity_months", "Integrity checks: months without activity",
+     "How many consecutive recent months a person must be paid, with no activity, before a flag is raised (1 to 12).", "unconfirmed", "3"),
+    ("integrity_unpaid_leave_types", "Integrity checks: unpaid leave types",
+     "Comma-separated leave type codes that are UNPAID. Paying a full month covered by one of these raises a flag. Empty switches that rule off.", "unconfirmed", ""),
     ("payroll_currency", "Payroll currency", "Official payroll currency: US dollars.", "confirmed", "USD"),
 ]
 

@@ -1,4 +1,5 @@
 import type { en } from "./en";
+import { opsSo } from "./ops";
 
 // Draft Somali interface text. Needs review by a qualified Somali translator and
 // institutional terminology owners before any real rollout.
@@ -2963,4 +2964,5 @@ export const so: Record<keyof typeof en, string> = {
   "cls.notice": "Isticmaal la ogolyahay oo keliya. Dhaqdhaqaaq kasta waa la diiwaangeliyaa.",
   "dash.cicTitle": "Madaxweyne · Taliyaha Sare ee Ciidamada",
   "dash.cicAlt": "Sawirka Said Abdullahi Deni, Madaxweynaha iyo Taliyaha Sare ee Ciidamada",
+  ...opsSo,
 };

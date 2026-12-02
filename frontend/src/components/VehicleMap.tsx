@@ -34,6 +34,10 @@ export interface MapProps {
   satLabel?: string;
   satNote?: string;
   satFailedText?: string;
+  /** Seasonal watercourses to draw over the map (points are [lat, lon]) and whether the rainy-season highlight is on. */
+  wadis?: { id: string; name: string; points: LatLon[] }[];
+  wadiHighlight?: boolean;
+  wadiLabel?: string;
 }
 
 type MLMap = InstanceType<typeof maplibregl.Map>;
@@ -240,6 +244,28 @@ export default function VehicleMap(props: MapProps) {
       })),
     });
   }, [ready, props.zones]);
+
+  // ---- seasonal watercourses: always faint, bold amber while the rainy-season highlight is on ----------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const data: Fc = {
+      type: "FeatureCollection",
+      features: (props.wadis ?? []).filter((w) => w.points.length >= 2).map((w) => ({
+        type: "Feature", properties: { name: w.name },
+        geometry: { type: "LineString", coordinates: w.points.filter(([la, lo]) => finite(la) && finite(lo)).map(([la, lo]) => [lo, la]) },
+      })),
+    };
+    if (!map.getSource("wadis")) {
+      map.addSource("wadis", { type: "geojson", data: data as never });
+      map.addLayer({ id: "wadis-line", type: "line", source: "wadis", paint: { "line-color": "#B7791F", "line-width": 1.5, "line-opacity": 0.5, "line-dasharray": [2, 2] } } as never);
+    } else setSrc(map, "wadis", data);
+    const on = props.wadiHighlight === true;
+    map.setPaintProperty("wadis-line", "line-width", on ? 4 : 1.5);
+    map.setPaintProperty("wadis-line", "line-opacity", on ? 0.95 : 0.5);
+    map.setPaintProperty("wadis-line", "line-color", on ? "#E0A800" : "#B7791F");
+    map.setLayoutProperty("wadis-line", "visibility", (props.wadis ?? []).length > 0 ? "visible" : "none");
+  }, [ready, props.wadis, props.wadiHighlight]);
 
   // ---- route trail ----------------------------------------------------------------------------------------------------------
   useEffect(() => {

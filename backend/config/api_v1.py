@@ -37,6 +37,12 @@ from apps.ranks.views import RankViewSet
 from apps.analytics.views import AnalyticsViewSet
 from apps.inventories.views import InventoryViewSet
 from apps.issuance.views import IssuedDocumentViewSet, VerifyView
+from apps.logistics.stocktake import AssetQrViewSet, StocktakeViewSet
+from apps.payroll.integrity import IntegrityViewSet
+from apps.sms.views import InboundView as SmsInboundView, SmsViewSet
+from apps.vehicles.convoys import ConvoyViewSet
+from apps.vehicles.fuelcheck_views import VehicleInsightViewSet
+from apps.vehicles.wadis import WadiViewSet
 from apps.schedules.views import AlertPreferenceView, ReportScheduleViewSet, RunDueView, UnitReportView
 from apps.integrations.views import ExtAnalyticsView, ExtMeView, IntegrationClientViewSet
 
@@ -58,6 +64,13 @@ router.register("organization/branches", ServiceBranchViewSet, basename="branch"
 router.register("ranks", RankViewSet, basename="rank")
 router.register("credentials", IssuedDocumentViewSet, basename="credential")
 router.register("schedules", ReportScheduleViewSet, basename="report-schedule")
+router.register("vehicle-insights", VehicleInsightViewSet, basename="vehicle-insights")  # fuel against distance
+router.register("wadis", WadiViewSet, basename="wadis")  # flood warnings and the rainy-season switch
+router.register("convoys", ConvoyViewSet, basename="convoys")
+router.register("payroll-integrity", IntegrityViewSet, basename="payroll-integrity")  # review-only flags, policy-gated
+router.register("sms", SmsViewSet, basename="sms")
+router.register("stocktakes", StocktakeViewSet, basename="stocktakes")
+router.register("asset-qr", AssetQrViewSet, basename="asset-qr")
 router.register("personnel", PersonnelViewSet, basename="personnel")
 router.register("reports/types", ReportTypeViewSet, basename="report-type")
 router.register("reports/submissions", SubmissionViewSet, basename="submission")
@@ -147,6 +160,7 @@ urlpatterns = [
     path("verify/<str:code>/", VerifyView.as_view()),  # public: QR check of an ID card or letter
     path("alerts/preferences/", AlertPreferenceView.as_view()),  # which event emails a person receives
     path("unit-report/", UnitReportView.as_view()),  # PDF: strength, leave, weapons, vehicles and fuel for one unit
+    path("sms/inbound/", SmsInboundView.as_view()),  # gateway webhook, shared-secret header, 404 unless SMS is switched on
     path("schedules/run-due/", RunDueView.as_view()),  # token-protected trigger for an outside scheduler
     path("health/live/", LiveView.as_view()),
     path("health/ready/", ReadyView.as_view()),

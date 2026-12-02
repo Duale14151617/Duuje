@@ -1,3 +1,4 @@
+import { opsEn } from "./ops";
 export const en = {
   "app.name": "Puntland Defence Forces HQ",
   "app.tagline": "Administrative platform",
@@ -2959,4 +2960,5 @@ export const en = {
   "cls.notice": "Authorised use only. All activity is logged.",
   "dash.cicTitle": "President · Commander-in-Chief",
   "dash.cicAlt": "Portrait of Said Abdullahi Deni, President and Commander-in-Chief",
+  ...opsEn,
 } as const;

@@ -18,6 +18,12 @@ import { Ppe } from "./pages/Ppe";
 import { VehicleDetail, Vehicles } from "./pages/Vehicles";
 import { Equipment, EquipmentDetail } from "./pages/Equipment";
 import { VehicleLog } from "./pages/VehicleLog";
+import { FuelCheck } from "./pages/FuelCheck";
+import { Convoys } from "./pages/Convoys";
+import { WadiWatch } from "./pages/WadiWatch";
+import { PayrollIntegrity } from "./pages/PayrollIntegrity";
+import { SmsGateway } from "./pages/SmsGateway";
+import { StocktakePage } from "./pages/Stocktake";
 import { Leave } from "./pages/Leave";
 import { Promotion } from "./pages/Promotion";
 import { Fitness } from "./pages/Fitness";
@@ -102,6 +108,12 @@ export default function App() {
         <Route path="vehicles" element={<Vehicles />} />
         <Route path="vehicles/:id" element={<VehicleDetail />} />
         <Route path="vehicle-log" element={<VehicleLog />} />
+        <Route path="fuel-check" element={<FuelCheck />} />
+        <Route path="convoys" element={<Convoys />} />
+        <Route path="wadis" element={<WadiWatch />} />
+        <Route path="payroll-integrity" element={<PayrollIntegrity />} />
+        <Route path="sms" element={<SmsGateway />} />
+        <Route path="stocktake" element={<StocktakePage />} />
         <Route path="leave" element={<Leave />} />
         <Route path="promotion" element={<Promotion />} />
         <Route path="fitness" element={<Fitness />} />

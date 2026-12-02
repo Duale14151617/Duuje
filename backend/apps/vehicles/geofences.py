@@ -10,18 +10,10 @@ How a crossing is decided (kept simple on purpose, so it can be explained and ch
 Events are written in the same transaction as the position. Voiding a position afterwards does not remove an event it caused;
 the event keeps its own copy of the place and time and the position's id.
 """
-import math
-
+from .geo import haversine_km  # kept importable from here: tracking and the movement report use this name
 from .models import Geofence, GeofenceEvent, GeofenceState
 
 MIN_STEP_KM = 0.025  # moves shorter than this are GPS drift, not travel (shared with the route trail and the daily report)
-
-
-def haversine_km(lat1, lon1, lat2, lon2):
-    r = 6371.0088
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
 
 
 def usable(fence, accuracy_m):

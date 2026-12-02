@@ -82,6 +82,7 @@ INSTALLED_APPS = [
     "apps.medical",
     "apps.issuance",
     "apps.schedules",
+    "apps.sms",
 ]
 
 MIDDLEWARE = [
@@ -402,3 +403,13 @@ POSITION_PURGE_COOL_OFF_HOURS = int(os.environ.get("POSITION_PURGE_COOL_OFF_HOUR
 # Daily movement report: the day runs midnight to midnight in this zone (an IANA name such as Africa/Mogadishu). Default UTC.
 REPORT_TIME_ZONE = os.environ.get("REPORT_TIME_ZONE", "UTC").strip() or "UTC"
 
+
+
+# SMS fallback for remote posts (see docs/SMS_FALLBACK.md). Off unless SMS_ENABLED is true AND SMS_GATEWAY_TOKEN is at least 24 characters.
+# SMS_BACKEND: "none" (replies go back in the webhook answer only) or "http" (also POSTs {"to","message"} to SMS_HTTP_URL).
+SMS_ENABLED = env_bool("SMS_ENABLED", False)
+SMS_GATEWAY_TOKEN = os.environ.get("SMS_GATEWAY_TOKEN", "").strip()
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "none").strip().lower()
+SMS_HTTP_URL = os.environ.get("SMS_HTTP_URL", "").strip()
+SMS_HTTP_TOKEN = os.environ.get("SMS_HTTP_TOKEN", "").strip()
+SMS_RETENTION_DAYS = int(os.environ.get("SMS_RETENTION_DAYS", "90"))

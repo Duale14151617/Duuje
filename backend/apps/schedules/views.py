@@ -177,8 +177,14 @@ class RunDueView(APIView):
         from apps.core.health import record_beat
         record_beat("cron")
         from apps.dashboard.digest import send_due_digests
+        from apps.vehicles import convoys
+        try:
+            convoy_checks = convoys.check_all()  # the timer is what notices a convoy vehicle that has gone silent
+        except Exception:  # never let a convoy problem stop the other scheduled work from reporting
+            convoy_checks = {"convoys": 0, "alerts_opened": 0, "error": True}
         return Response({"processed": len(done), "results": [{"name": n, "status": st} for n, st, _ in done],
-                         "due_digests": send_due_digests(), "silent_tracker_alerts": alerts.check_silent_trackers()})
+                         "due_digests": send_due_digests(), "silent_tracker_alerts": alerts.check_silent_trackers(),
+                         "convoy_checks": convoy_checks})
 
 
 class UnitReportView(APIView):

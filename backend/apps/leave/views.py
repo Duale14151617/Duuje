@@ -19,7 +19,7 @@ from apps.organization.models import OrganizationalUnit
 from apps.personnel.models import Personnel
 from apps.personnel.services import NOT_SERVING
 
-from . import notify
+from . import notify, rostering
 from .models import LeaveRequest, LeaveType, RosterShift
 
 MAX_DAYS = 366
@@ -34,6 +34,16 @@ def _uid(value):
         return str(uuid.UUID(str(value)))
     except (ValueError, TypeError, AttributeError):
         return None
+
+
+def _int(value, name, lo, hi):
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        raise field_error(name, "invalid", "Enter a whole number.")
+    if not lo <= n <= hi:
+        raise field_error(name, "invalid", f"Enter a number from {lo} to {hi}.")
+    return n
 
 
 def _day(value, name):
@@ -215,7 +225,7 @@ class RosterViewSet(viewsets.ViewSet):
     """Duty roster for a unit and below. Setting a duty for someone on approved leave that day is refused."""
 
     permission_classes = [ScopedPermission]
-    permission_map = {"list": ("roster.view", "any"), "assign": ("roster.manage", "any")}
+    permission_map = {"list": ("roster.view", "any"), "assign": ("roster.manage", "any"), "suggest": ("roster.manage", "any")}
     queryset = RosterShift.objects.none()
 
     def list(self, request):
@@ -240,6 +250,53 @@ class RosterViewSet(viewsets.ViewSet):
             "shifts": [{"personnel": str(s.personnel_id), "date": s.duty_date.isoformat(), "shift": s.shift, "post": s.post} for s in shifts],
             "leave": [{"personnel": str(r.personnel_id), "from": r.start_date.isoformat(), "to": r.end_date.isoformat(),
                        "type": r.leave_type.code} for r in leave]})
+
+    @action(detail=False, methods=["post"])
+    def suggest(self, request):
+        """{org_unit, from, days (1-31), need: {night, day, standby}, max_consecutive_nights?, max_consecutive_days?, keep_existing?, posts?}.
+        PROPOSES a roster and saves nothing: send the entries you accept to `assign`. It skips people on approved leave, rotates nights by
+        who has had the fewest (the previous 28 days count), gives rest after nights, and reports any shift it could not fill."""
+        d = json_body(request)
+        unit = _unit(request, d.get("org_unit"), "roster.manage")
+        start = _day(d.get("from"), "from")
+        n_days = _int(d.get("days") or 7, "days", 1, 31)
+        need_in = d.get("need") if isinstance(d.get("need"), dict) else {}
+        need = {k: _int(need_in.get(k) or 0, f"need.{k}", 0, 200) for k in rostering.SHIFTS}
+        if not any(need.values()):
+            raise field_error("need", "required", "Say how many people each shift needs.")
+        max_n = _int(d.get("max_consecutive_nights") or 2, "max_consecutive_nights", 1, 7)
+        max_d = _int(d.get("max_consecutive_days") or 6, "max_consecutive_days", 2, 14)
+        posts = {k: str(v)[:100] for k, v in (d.get("posts") or {}).items() if k in rostering.SHIFTS} if isinstance(d.get("posts"), dict) else {}
+        days = [start + timedelta(days=i) for i in range(n_days)]
+        end = days[-1]
+        q = scope.unit_scope_q(request.user, "roster.manage", "org_unit__")
+        base = q & Q(org_unit__path__startswith=unit.path)
+        people = list(Personnel.objects.filter(q & Q(org_unit__path__startswith=unit.path)).exclude(status__in=NOT_SERVING).distinct()[:1000])
+        ids = [p.pk for p in people]
+        leave = set()
+        for pid, a, b in LeaveRequest.objects.filter(base, status="approved", start_date__lte=end, end_date__gte=start).values_list("personnel_id", "start_date", "end_date"):
+            day = max(a, start)
+            while day <= min(b, end):
+                leave.add((pid, day))
+                day += timedelta(days=1)
+        pending = sorted({str(pid) for pid in LeaveRequest.objects.filter(base, status="pending", start_date__lte=end, end_date__gte=start)
+                          .values_list("personnel_id", flat=True)})
+        history = {}
+        for pid, day, sh in RosterShift.objects.filter(personnel_id__in=ids, duty_date__gte=start - timedelta(days=28), duty_date__lt=start).values_list("personnel_id", "duty_date", "shift"):
+            history.setdefault(pid, {})[day] = sh
+        existing = {(pid, day): sh for pid, day, sh in RosterShift.objects.filter(personnel_id__in=ids, duty_date__range=(start, end)).values_list("personnel_id", "duty_date", "shift")}
+        if not d.get("keep_existing", True):
+            existing = {}
+        out = rostering.suggest(ids, days, leave, history, existing, need, max_n, max_d, posts)
+        record_read(request, "roster.suggest", entity_type="roster", org_unit=unit, count=len(out["entries"]))
+        names = {str(p.pk): {"full_name": p.full_name, "service_number": p.service_number} for p in people}
+        return Response({"org_unit": str(unit.pk), "from": start.isoformat(), "days": n_days, "people": len(ids),
+                         "entries": [{"personnel": str(e["personnel"]), "date": e["date"].isoformat(), "shift": e["shift"], "post": e["post"]} for e in out["entries"]],
+                         "shortfalls": [{**x, "date": x["date"].isoformat()} for x in out["shortfalls"]],
+                         "fairness": {"nights_min": out["fairness"]["nights_min"], "nights_max": out["fairness"]["nights_max"],
+                                      "per_person": {pid: {**c, **names.get(pid, {})} for pid, c in out["fairness"]["per_person"].items()}},
+                         "pending_leave": pending, "people_on_leave": len({pid for pid, _ in leave}),
+                         "note": "This is a proposal only; nothing has been saved. Anyone with pending (not yet approved) leave is not excluded."})
 
     @action(detail=False, methods=["post"])
     def assign(self, request):

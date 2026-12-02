@@ -33,7 +33,7 @@ from apps.core.negotiation import IgnoreNegotiation
 from apps.core.params import json_body
 
 from . import services as svc
-from . import geofences
+from . import geofences, position_hooks
 from .models import Geofence, GeofenceEvent, Vehicle, VehiclePosition, VehicleTracker, VehicleTrip
 from .views import _Page, _uid
 
@@ -96,7 +96,7 @@ def report_position(request, vehicle, d):
     trip = VehicleTrip.objects.filter(vehicle=v, state="open").first()
     row = P.objects.create(vehicle=v, trip=trip, latitude=lat, longitude=lon, accuracy_m=acc, place=svc._text(d, "place", 150), source=source,
                            recorded_at=at, note=svc._text(d, "note", 200), created_by_username=_actor(request))
-    geofences.evaluate_position(row)
+    position_hooks.after_position(row)
     record("vehicle.position_report", request=request, entity_type="vehicle_position", entity_id=row.pk,
            metadata={"vehicle_id": v.vehicle_id, "source": source})
     return row
@@ -706,7 +706,7 @@ class TrackerFeedView(APIView):
             trip = VehicleTrip.objects.filter(vehicle=v, state="open").first()
             fix = P.objects.create(vehicle=v, trip=trip, latitude=lat, longitude=lon, accuracy_m=acc, source="tracker", recorded_at=at,
                                    created_by_username=f"tracker:{tracker.key_prefix}")
-            geofences.evaluate_position(fix)
+            position_hooks.after_position(fix)
             T.objects.filter(pk=tracker.pk).update(last_seen_at=now)
         return Response({"status": "ok"}, status=201)
 

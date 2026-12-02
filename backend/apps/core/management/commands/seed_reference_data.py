@@ -121,6 +121,9 @@ PERMISSIONS = {
     "leave.approve": "Approve or reject leave requests in scope (never one's own)",
     "roster.view": "See the duty roster for units in scope",
     "roster.manage": "Set the duty roster for units in scope (nobody on approved leave can be rostered for duty)",
+    "payroll.integrity": "View and review payroll integrity flags (review only: never blocks, holds or changes a payment; the person is not told)",
+    "sms.view": "See SMS fallback senders and the strength counts received by SMS in scope",
+    "sms.manage": "Register or switch off the phones that may report strength by SMS in scope",
     "promotion.view": "See promotion eligibility (time in rank against the rules) for personnel in scope",
     "promotion.configure": "Set the minimum time in rank for each rank (policy, super administrator only)",
     "fitness.view": "See fitness for duty (status, review date, duty restriction) for personnel in scope; every view is audited",
@@ -142,7 +145,7 @@ HQ_ADMIN_RESERVED = frozenset({
     "system.full_access",                                                  # maintenance override
     "changes.approve", "org.structure_approve", "ranks.approve",           # approvals of hierarchy and catalogue changes
     "logistics.approve", "logistics.restricted_approve", "logistics.restricted", "vehicles.approve", "equipment.verify",
-    "payroll.approve", "payroll.decide", "payroll.policy_confirm", "arrears.approve", "survivor.verify", "survivor.approve",
+    "payroll.approve", "payroll.decide", "payroll.policy_confirm", "payroll.integrity", "arrears.approve", "survivor.verify", "survivor.approve",
     "payment.prepare", "payment.authorize", "payment.execute", "payment.reconcile", "payment.details",   # money movement
     "personnel.confirm_death",                                             # confirming a death changes status to Died
     "restricted.access", "search.cross_service", "reports.combined",              # restricted units and command-level views
@@ -239,6 +242,8 @@ ROLES = {
     # roles still cannot approve, execute or reconcile their own work. Names/levels to confirm with the army.
     "payroll_officer": ("Payroll officer", "Sarkaalka mushaharka", True, False, ["headquarters", "region", "branch_command"],
                         BASIC + ["payroll.view", "payroll.manage", "payroll.review", "payment.prepare", "arrears.manage", "survivor.view"]),
+    "payroll_integrity_reviewer": ("Payroll integrity reviewer", "Hubiyaha hubinta mushaharka", True, False, ["headquarters", "region", "branch_command"],
+                                   BASIC + ["payroll.view", "payroll.integrity"]),
     "payroll_approver": ("Payroll approver", "Ansixiyaha mushaharka", True, False, ["headquarters", "region", "branch_command"],
                          BASIC + ["payroll.view", "payroll.approve", "payroll.decide", "payment.authorize", "arrears.approve",
                                   "survivor.view", "survivor.approve"]),
@@ -309,7 +314,7 @@ EXTRA = {
 }
 for _role, _codes in {
     "unit_commander": ["leave.own", "leave.request", "leave.view", "leave.approve", "roster.view", "roster.manage",
-                       "promotion.view", "fitness.view"],
+                       "promotion.view", "fitness.view", "sms.view", "sms.manage"],
     "regional_commander": ["leave.own", "leave.view", "roster.view", "promotion.view", "fitness.view"],
     "member": ["leave.own"],
 }.items():

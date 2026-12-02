@@ -177,6 +177,20 @@ function Roster() {
   const onLeave = (pid: string, d: string) => (data.data?.leave ?? []).some((l) => l.personnel === pid && l.from <= d && d <= l.to);
   const head = (d: string) => formatDayMonth(d, lang, "short");
 
+  // the suggestion only fills the grid below; nothing is saved until the commander presses Save
+  const [need, setNeed] = useState({ night: "2", day: "4", standby: "1" });
+  const [sug, setSug] = useState<null | { entries: { personnel: string; date: string; shift: string }[]; shortfalls: { date: string; shift: string; missing: number }[]; pending_leave: string[] }>(null);
+  async function suggest() {
+    setError(null); setSug(null);
+    try {
+      const r = await api<NonNullable<typeof sug>>("/roster/suggest/", { method: "POST", body: { org_unit: unit, from: week, days: 7, need: { night: Number(need.night) || 0, day: Number(need.day) || 0, standby: Number(need.standby) || 0 } } });
+      setSug(r);
+      const next: Record<string, string> = {};
+      for (const e of r.entries) { const k = `${e.personnel}|${e.date}`; if ((current.get(k) ?? "") !== e.shift) next[k] = e.shift; }
+      setEdits(next);
+    } catch (err) { setError(err); }
+  }
+
   async function save() {
     const entries = Object.entries(edits).map(([k, shift]) => { const [personnel, date] = k.split("|"); return { personnel, date, shift }; });
     if (entries.length === 0) return;
@@ -196,6 +210,18 @@ function Roster() {
         <Field label={t("lv.roster.week")}>
           <input type="date" value={week} onChange={(e) => { if (e.target.value) { setWeek(mondayOf(new Date(`${e.target.value}T00:00:00`))); setEdits({}); } }} />
         </Field>
+        {canManage && unit && (
+          <fieldset>
+            <legend>{t("lv.roster.suggest")}</legend>
+            {(["night", "day", "standby"] as const).map((k) => (
+              <Field key={k} label={t(`lv.shift.${k}` as Key)}><input type="number" min={0} max={200} value={need[k]} onChange={(e) => setNeed({ ...need, [k]: e.target.value })} /></Field>
+            ))}
+            <button type="button" className="secondary" onClick={() => void suggest()}>{t("lv.roster.suggestGo")}</button>
+            {sug && <p role="status">{t("lv.roster.suggested", { n: sug.entries.length })}</p>}
+            {sug && sug.shortfalls.length > 0 && <Notice kind="warn">{t("lv.roster.short", { n: sug.shortfalls.length })}</Notice>}
+            {sug && sug.pending_leave.length > 0 && <Notice kind="info">{t("lv.roster.pendingLeave", { n: sug.pending_leave.length })}</Notice>}
+          </fieldset>
+        )}
         {!unit && <p className="muted">{t("lv.roster.pick")}</p>}
         {unit && data.data && data.data.people.length === 0 && <p className="muted">{t("lv.roster.nobody")}</p>}
         {unit && data.data && data.data.people.length > 0 && (

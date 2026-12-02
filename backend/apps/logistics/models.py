@@ -6,7 +6,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from apps.core.appendonly import AppendOnlyModel
+from apps.core.appendonly import AppendOnlyError, AppendOnlyModel
 
 
 class InventoryCategory(models.Model):
@@ -320,3 +320,53 @@ class FoodAllocation(models.Model):
             models.CheckConstraint(condition=Q(quantity__gt=0), name="foodalloc_positive"),
             models.CheckConstraint(condition=~Q(order_ref="") & ~Q(issuing_officer="") & ~Q(issue_note_ref=""), name="foodalloc_order_present"),
         ]
+
+
+class Stocktake(models.Model):
+    """A count of the assets held in one unit's store, done by scanning each item's QR label. `expected_count` is fixed when the count
+    starts (in-stock assets of the unit, optionally one category), so later register changes do not move the target. Closing it records
+    what was found, what was not and what turned up that was not expected. It changes no asset by itself: a missing item is dealt with through
+    the normal asset events, by people."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    org_unit = models.ForeignKey("organization.OrganizationalUnit", on_delete=models.PROTECT, related_name="+")
+    category = models.ForeignKey(InventoryCategory, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=100)
+    state = models.CharField(max_length=10, default="open")  # open | closed | cancelled
+    expected_count = models.PositiveIntegerField(default=0)
+    started_by_username = models.CharField(max_length=150)
+    started_at = models.DateTimeField(auto_now_add=True)
+    closed_by_username = models.CharField(max_length=150, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    close_note = models.CharField(max_length=500, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "logistics_stocktakes"
+        ordering = ["-started_at"]
+        indexes = [models.Index(fields=["org_unit", "state"], name="stocktake_unit_state_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Stocktakes are closed or cancelled, not deleted.")
+
+
+class StocktakeLine(models.Model):
+    """One asset in a stocktake: expected (in the store when it started) and/or scanned."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stocktake = models.ForeignKey(Stocktake, on_delete=models.PROTECT, related_name="lines")
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="+")
+    expected = models.BooleanField(default=True)
+    scanned_at = models.DateTimeField(null=True, blank=True)
+    scanned_by_username = models.CharField(max_length=150, blank=True)
+    method = models.CharField(max_length=6, blank=True)  # "qr" or "typed"
+    status_at_scan = models.CharField(max_length=12, blank=True)
+
+    class Meta:
+        db_table = "logistics_stocktake_lines"
+        constraints = [models.UniqueConstraint(fields=["stocktake", "asset"], name="stocktake_line_once")]
+        indexes = [models.Index(fields=["stocktake", "scanned_at"], name="stocktake_line_scan_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Stocktake lines are never deleted.")

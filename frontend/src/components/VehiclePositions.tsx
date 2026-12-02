@@ -106,6 +106,10 @@ export function VehiclePositions({ vehicleId, heading = true }: { vehicleId?: st
   const canEdit = can("vehicles.edit");
   const mapInfo = useFetch<MapInfo>("/map/config/");
   const mapOn = mapInfo.data?.available === true;
+  // seasonal watercourses over the map; the highlight starts on while the rainy season is on, and the viewer can switch it either way
+  const wadiData = useFetch<{ lines: { id: string; name: string; points: [number, number][] }[]; season: { active: boolean } }>(mapOn ? "/wadis/lines/" : null);
+  const [wadiPick, setWadiPick] = useState<boolean | null>(null);
+  const wadiHighlight = wadiPick ?? wadiData.data?.season.active ?? false;
   const zonesQ = useFetch<{ results: Zone[] }>("/vehicle-tracking/geofences/");
   const [draft, setDraft] = useState<MapDraft>({ shape: "circle", points: [], radius: 500 });
   const [picking, setPicking] = useState(false);
@@ -268,8 +272,14 @@ export function VehiclePositions({ vehicleId, heading = true }: { vehicleId?: st
         <section className="card" aria-labelledby="trk-map-title">
           <h3 id="trk-map-title">{t("map.title")}</h3>
           <p className="muted">{t("map.help")}</p>
+          {(wadiData.data?.lines.length ?? 0) > 0 && (
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input type="checkbox" checked={wadiHighlight} onChange={(e) => setWadiPick(e.target.checked)} />
+              {t("wadi.highlight")}{wadiData.data?.season.active ? ` · ${t("wadi.on")}` : ""}
+            </label>
+          )}
           <Suspense fallback={<p className="muted" role="status">{t("map.loading")}</p>}>
-            <VehicleMap config={mapInfo.data} vehicles={mapVehicles} zones={mapZones} trail={mapTrail} draft={showDraft ? draft : null} picking={picking}
+            <VehicleMap wadis={wadiData.data?.lines} wadiHighlight={wadiHighlight} config={mapInfo.data} vehicles={mapVehicles} zones={mapZones} trail={mapTrail} draft={showDraft ? draft : null} picking={picking}
               onPick={onPick} onMoveCorner={onMoveCorner} fitKey={vehicle || "fleet"} lang={lang} ariaLabel={t("map.aria")} hint={draft.shape === "polygon" ? t("map.hintPolygon") : t("map.hintCircle")} failedText={t("map.failed")}
               mapLabel={t("map.base.map")} satLabel={t("map.base.sat")} satNote={t("map.satNote")} satFailedText={t("map.satFailed")} />
           </Suspense>

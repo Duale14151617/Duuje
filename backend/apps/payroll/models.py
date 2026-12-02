@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Q
 
-from apps.core.appendonly import AppendOnlyModel
+from apps.core.appendonly import AppendOnlyError, AppendOnlyModel
 
 
 class SalaryScale(models.Model):
@@ -617,3 +617,56 @@ class PaymentEvent(AppendOnlyModel):
     class Meta:
         db_table = "payroll_payment_events"
         ordering = ["created_at"]
+
+
+# ---------------------------------------------------------------- integrity flags (review only)
+
+class IntegrityScan(AppendOnlyModel):
+    """One run of the payroll integrity rules: who ran it, on what settings, what it found. Append-only."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run_by_username = models.CharField(max_length=150)
+    months = models.PositiveSmallIntegerField()
+    window = models.CharField(max_length=20)  # e.g. "2026-08..2026-10"
+    people_checked = models.PositiveIntegerField(default=0)
+    flags_new = models.PositiveIntegerField(default=0)
+    flags_open = models.PositiveIntegerField(default=0)
+    params = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "payroll_integrity_scans"
+        ordering = ["-created_at"]
+
+
+class IntegrityFlag(models.Model):
+    """A question raised by a payroll integrity rule for a person to review. It NEVER changes, holds or blocks any payment, and the
+    person it is about is not told. Reviewers record an outcome (cleared / referred) with a note. Rows are never deleted."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    key = models.CharField(max_length=160, unique=True)
+    rule = models.CharField(max_length=24)
+    level = models.CharField(max_length=8, default="review")
+    personnel = models.ForeignKey("personnel.Personnel", on_delete=models.PROTECT, related_name="integrity_flags")
+    org_unit = models.ForeignKey("organization.OrganizationalUnit", on_delete=models.PROTECT, related_name="+")
+    service_number = models.CharField(max_length=32, blank=True)
+    period_year = models.PositiveSmallIntegerField()
+    period_month = models.PositiveSmallIntegerField()
+    detail = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, default="open")  # open | cleared | referred
+    still_present = models.BooleanField(default=True)  # the latest scan still raised it
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField()
+    reviewed_by_id = models.UUIDField(null=True, blank=True)
+    reviewed_by_username = models.CharField(max_length=150, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=500, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "payroll_integrity_flags"
+        ordering = ["status", "-last_seen_at"]
+        indexes = [models.Index(fields=["status", "rule"], name="integflag_status_rule_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Integrity flags are reviewed, not deleted.")

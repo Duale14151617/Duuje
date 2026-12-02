@@ -32,6 +32,8 @@ KINDS = {
     "weapon_lost": ("weapons.view", "A weapon is reported lost or missing"),
     "tracker_silent": ("vehicles.view", "A vehicle's GPS tracker stops reporting"),
     "death_report": ("personnel.view", "A death is reported for a soldier"),
+    "wadi": ("vehicles.view", "A vehicle is reported near a wadi in the rainy season"),
+    "convoy": ("vehicles.view", "A vehicle in a convoy falls behind, stays stopped or stops reporting"),
 }
 
 
@@ -138,6 +140,35 @@ def death_reported(person, record):
     alert("death_report", person.org_unit, "Death reported for a soldier",
           [f"A death was reported for a soldier of this unit (date of death {record.date_of_death}).",
            "The report waits for a second officer to confirm it. Open the personnel record to review the evidence."])
+
+
+def wadi_alert(alert, vehicle, watercourse_name, kind):
+    """A vehicle was reported near a wadi or seasonal stream while flood warnings are on."""
+    plate = f" ({vehicle.plate})" if vehicle.plate else ""
+    what = f"the {kind} \"{watercourse_name}\"" if watercourse_name else f"a mapped {kind}"
+    alert("wadi", vehicle.org_unit, f"Vehicle {vehicle.vehicle_id} is near a wadi",
+          [f"Vehicle {vehicle.vehicle_id}{plate} was reported about {alert.distance_m} m from {what}, in the rainy season.",
+           f"Position recorded at {alert.occurred_at:%Y-%m-%d %H:%M} UTC.",
+           "Seasonal watercourses can fill quickly, even when it is not raining where the vehicle is. Check the route and the weather upstream."],
+          key=f"wadi:{alert.pk}")
+
+
+_CONVOY_TEXT = {"straggler": "has fallen behind the other vehicles", "stopped": "has stayed stopped while the others kept moving",
+                "silent": "has stopped reporting its position"}
+
+
+_CONVOY_SHORT = {"straggler": "has fallen behind", "stopped": "is stopped", "silent": "is not reporting"}
+
+
+def convoy_alert(convoy, vehicle, kind, detail, alert_id):
+    """A convoy problem opened (see vehicles/convoys.py)."""
+    plate = f" ({vehicle.plate})" if vehicle.plate else ""
+    extra = {"straggler": f"It is {detail.get('gap_km')} km from the nearest other vehicle in the convoy.",
+             "stopped": f"It has not moved for about {detail.get('minutes')} minutes.",
+             "silent": (f"No position for about {detail.get('minutes')} minutes." if detail.get("minutes") else "It has never reported a position.")}[kind]
+    alert("convoy", convoy.org_unit, f"Convoy \"{convoy.name}\": {vehicle.vehicle_id} {_CONVOY_SHORT[kind]}",
+          [f"In convoy \"{convoy.name}\", vehicle {vehicle.vehicle_id}{plate} {_CONVOY_TEXT[kind]}.", extra,
+           "There may be a good reason (a breakdown, a stop for prayer). Contact the crew to find out."], key=f"convoy:{alert_id}")
 
 
 def check_silent_trackers(hours=None, limit=100):
