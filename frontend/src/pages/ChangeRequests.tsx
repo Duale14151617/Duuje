@@ -54,7 +54,6 @@ function NewRequest({ onDone }: { onDone: (msg: string) => void }) {
   return (
     <form className="card" onSubmit={(e) => void submit(e)}>
       <h2>{t("cr.new")}</h2>
-      {r.kind === "transfer" && (r.status === "pending" || r.status === "in_review") && typeof r.payload.personnel === "string" && <TransferHandover personnel={r.payload.personnel} />}
       <ErrorNotice error={error} />
       <Field label={t("cr.kind")}>
         <select value={kind} onChange={(e) => { setKind(e.target.value as ChangeKind); setUnit(""); setAppointment(""); setRankId(""); setNewStatus(""); }}>
@@ -238,6 +237,7 @@ function Row({ r, onChanged }: { r: ChangeRequest; onChanged: () => void }) {
         {r.self_approved && <> · {t("cr.selfApproved")}</>}
         {r.decision_note && <><br />{r.decided_by}: {r.decision_note}</>}
       </p>
+      {r.kind === "transfer" && (r.status === "pending" || r.status === "in_review") && typeof r.payload.personnel === "string" && <TransferHandover personnel={r.payload.personnel} />}
       <ErrorNotice error={error} />
       {open && !r.batch && (
         <div className="row">
