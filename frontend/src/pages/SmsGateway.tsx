@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useFetch } from "../api/useFetch";
 import { useAuth } from "../auth/AuthContext";
 import { Chip, EmptyState, ErrorNotice, Field, Loading, Notice, PageHeader } from "../components/ui";
+import { SmsRecalls } from "../components/SmsRecalls";
 import { UnitPicker } from "../components/UnitPicker";
 import { useI18n } from "../i18n";
 import { formatDateTime } from "../lib/format";
@@ -48,6 +49,8 @@ export function SmsGateway() {
       {status.data && !status.data.enabled && <Notice kind="warn">{t("sms.disabled")}</Notice>}
       <Notice kind="info">{t("sms.safety")}</Notice>
       {status.data && <section className="card"><h2>{t("sms.codes")}</h2><pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>{status.data.codes}</pre></section>}
+
+      <SmsRecalls />
 
       <section className="card" aria-label={t("sms.strength")}>
         <h2>{t("sms.strength")}</h2>

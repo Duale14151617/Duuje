@@ -61,3 +61,37 @@ class SmsStrengthReport(models.Model):
         db_table = "sms_strength_reports"
         ordering = ["-report_date", "-received_at"]
         indexes = [models.Index(fields=["org_unit", "report_date"], name="sms_strength_unit_day_idx")]
+
+
+class SmsRecall(models.Model):
+    """A recall sent from headquarters or a commander to every serving person in a unit who has a phone number on file. Each message carries a
+    short code; people answer "HERE <code>". The replies are matched to the number on record, which is a good sign and not proof (SMS sender
+    numbers can be faked). Nothing is deleted: a recall is closed when it is over."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    org_unit = models.ForeignKey("organization.OrganizationalUnit", on_delete=models.PROTECT, related_name="+")
+    body = models.CharField(max_length=120)
+    code = models.CharField(max_length=4)
+    created_by_username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_reminder_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "sms_recalls"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["code", "closed_at"], name="sms_recall_code_idx")]
+
+
+class SmsRecallRecipient(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recall = models.ForeignKey(SmsRecall, on_delete=models.CASCADE, related_name="recipients")
+    personnel = models.ForeignKey("personnel.Personnel", on_delete=models.PROTECT, related_name="+")
+    phone_key = models.CharField(max_length=20, blank=True)
+    send_status = models.CharField(max_length=10, default="queued")  # queued, sent, failed, no_phone
+    sent_at = models.DateTimeField(null=True, blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "sms_recall_recipients"
+        constraints = [models.UniqueConstraint(fields=["recall", "personnel"], name="sms_recall_one_row_per_person")]

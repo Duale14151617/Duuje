@@ -6,6 +6,7 @@ from rest_framework.routers import DefaultRouter
 from apps.accounts import views as acc
 from apps.core.views import LiveView, ReadyView, ProfileView, SystemStatusView, HealthCheckView, TestEmailView, BackupHeartbeatView
 from apps.audit.views import AuditEventViewSet
+from apps.dashboard.morning_views import MorningView
 from apps.dashboard.views import DashboardActivityView, DashboardView, DueSoonView
 from apps.personnel.combined import CombinedReportViewSet
 from apps.personnel.views import PersonnelViewSet
@@ -28,6 +29,7 @@ from apps.personnel.report import PersonnelReportViewSet
 from apps.equipment.views import EquipmentViewSet
 from apps.payroll.views import PayrollRunViewSet, SalaryProfileViewSet, SurvivorCaseViewSet
 from apps.payroll.views_ext import ArrearsViewSet, PayrollPersonnelViewSet, PaymentViewSet, PolicyViewSet
+from apps.training.qualification_views import QualificationViewSet
 from apps.training.views import CourseViewSet, TrainingPeopleViewSet, TrainingRecordViewSet, TrainingSummaryViewSet
 from apps.workflows.views import NotificationViewSet, ReportTypeViewSet, SubmissionViewSet, SummaryViewSet
 from apps.organization.views import (ChangeRequestViewSet, DepartmentViewSet, DesignationViewSet, FormationRoleViewSet, OrgAnalyticsViewSet,
@@ -40,7 +42,10 @@ from apps.issuance.views import IssuedDocumentViewSet, VerifyView
 from apps.logistics.stocktake import AssetQrViewSet, StocktakeViewSet
 from apps.payroll.integrity import IntegrityViewSet
 from apps.sms.views import InboundView as SmsInboundView, SmsViewSet
+from apps.personnel.serviceend_views import ServiceEndViewSet
 from apps.vehicles.convoys import ConvoyViewSet
+from apps.vehicles.driverauth_views import DriverAuthViewSet
+from apps.personnel.dataquality_views import DataQualityViewSet
 from apps.vehicles.fuelcheck_views import VehicleInsightViewSet
 from apps.vehicles.wadis import WadiViewSet
 from apps.schedules.views import AlertPreferenceView, ReportScheduleViewSet, RunDueView, UnitReportView
@@ -64,9 +69,12 @@ router.register("organization/branches", ServiceBranchViewSet, basename="branch"
 router.register("ranks", RankViewSet, basename="rank")
 router.register("credentials", IssuedDocumentViewSet, basename="credential")
 router.register("schedules", ReportScheduleViewSet, basename="report-schedule")
+router.register("data-quality", DataQualityViewSet, basename="data-quality")
 router.register("vehicle-insights", VehicleInsightViewSet, basename="vehicle-insights")  # fuel against distance
 router.register("wadis", WadiViewSet, basename="wadis")  # flood warnings and the rainy-season switch
 router.register("convoys", ConvoyViewSet, basename="convoys")
+router.register("service-end", ServiceEndViewSet, basename="service-end")
+router.register("driver-authorisations", DriverAuthViewSet, basename="driver-authorisations")
 router.register("payroll-integrity", IntegrityViewSet, basename="payroll-integrity")  # review-only flags, policy-gated
 router.register("sms", SmsViewSet, basename="sms")
 router.register("stocktakes", StocktakeViewSet, basename="stocktakes")
@@ -111,6 +119,7 @@ router.register("payroll/payments", PaymentViewSet, basename="payroll-payment")
 router.register("payroll/arrears", ArrearsViewSet, basename="payroll-arrears")
 router.register("payroll/personnel", PayrollPersonnelViewSet, basename="payroll-personnel")
 router.register("payroll/policy", PolicyViewSet, basename="payroll-policy")
+router.register("training/qualifications", QualificationViewSet, basename="qualification")
 router.register("training/courses", CourseViewSet, basename="course")
 router.register("training/records", TrainingRecordViewSet, basename="training-record")
 router.register("training/people", TrainingPeopleViewSet, basename="training-person")
@@ -152,6 +161,7 @@ urlpatterns = [
     path("dashboard/", DashboardView.as_view()),
     path("dashboard/activity/", DashboardActivityView.as_view()),
     path("due-soon/", DueSoonView.as_view()),
+    path("morning/", MorningView.as_view()),
     path("profile/", ProfileView.as_view()),
     path("system/status/", SystemStatusView.as_view()),
     path("system/health-check/", HealthCheckView.as_view()),

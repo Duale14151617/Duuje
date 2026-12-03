@@ -28,7 +28,7 @@ type Hub = { id: string; navTo: string; label: Key; icon: IconName; tabs: HubTab
 const SUB_HUBS: { id: string; label: Key; tabs: string[] }[] = [
   { id: "ammunition", label: "nav.hub.ammunition", tabs: ["/ammunition", "/accountability", "/ammo-control"] },
   { id: "weapons", label: "nav.hub.weapons", tabs: ["/weapons", "/inventories", "/holdings"] },
-  { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
+  { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
 ];
 
 /** Pages that hold pay, weapons, medical, identity or account data get the stricter marking. */
@@ -36,9 +36,9 @@ const RESTRICTED_PATHS = ["/payroll", "/payroll-integrity", "/survivors", "/fitn
 
 /** Which section each sidebar entry sits in; sections with no visible entry are not drawn. `title` is absent for the top block. */
 const NAV_SECTIONS: { key: string; title?: Key; to: string[] }[] = [
-  { key: "top", to: ["/", "/notifications"] },
+  { key: "top", to: ["/", "/morning", "/notifications"] },
   { key: "units", title: "nav.group.units", to: ["/units"] },
-  { key: "people", title: "nav.group.people", to: ["/my-record", "/personnel", "/attendance", "/training", "/ranks"] },
+  { key: "people", title: "nav.group.people", to: ["/my-record", "/personnel", "/attendance", "/training", "/qualifications", "/ranks"] },
   { key: "pay", title: "nav.group.pay", to: ["/payroll", "/payroll-integrity", "/survivors"] },
   { key: "reporting", title: "nav.group.reporting", to: ["/reports", "/tasks"] },
   { key: "logistics", title: "nav.group.logistics", to: ["/logistics"] },
@@ -77,6 +77,8 @@ export function Layout() {
       { to: "/fitness", label: "nav.fitness", show: can("fitness.view") },
       { to: "/credentials", label: "nav.credentials", show: can("credentials.view") },
       { to: "/personnel-report", label: "nav.personnelReport", show: can("personnel.view") },
+      { to: "/data-quality", label: "nav.dataQuality", show: can("personnel.view") },
+      { to: "/service-end", label: "nav.serviceEnd", show: can("personnel.manage") },
     ] },
     { id: "attendance", navTo: "/attendance", label: "nav.attendanceRoster", icon: "calendar", tabs: [
       { to: "/attendance", label: "nav.attendance", show: can("attendance.view") },
@@ -91,7 +93,7 @@ export function Layout() {
     ] },
     { id: "logistics", navTo: "/logistics", label: "nav.logistics", icon: "box", tabs: [
       { to: "/logistics", label: "nav.tab.allStock", show: logisticsAny },
-      { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
+      { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
       { to: "/weapons", label: "nav.hub.weapons", show: can("weapons.view"), match: ["/weapons", "/inventories", "/holdings"] },
       { to: "/ammunition", go: can("logistics.restricted") ? "/ammunition" : "/accountability", label: "nav.hub.ammunition", show: can("logistics.restricted") || can("weapons.view"), match: ["/ammunition", "/accountability", "/ammo-control"] },
       { to: "/stocktake", label: "nav.stocktake", show: can("logistics.view") || can("logistics.restricted") },
@@ -109,11 +111,13 @@ export function Layout() {
 
   const items: NavItem[] = [
     { to: "/", icon: "grid", label: "nav.dashboard", show: can("dashboard.view") },
+    { to: "/morning", icon: "calendar", label: "nav.morning", show: can("dashboard.view") },
     hubItem("units"),
     { to: "/my-record", icon: "users", label: "nav.myRecord", show: Boolean(me?.personnel_id) && peopleView },
     hubItem("personnel"),
     hubItem("attendance"),
     { to: "/training", icon: "cap", label: "nav.training", show: ["training.view", "training.configure", "training.report"].some(can) },
+    { to: "/qualifications", icon: "cap", label: "nav.qualifications", show: can("training.view") },
     { to: "/ranks", icon: "award", label: "nav.ranks", show: can("ranks.view") },
     { to: "/payroll", icon: "list", label: "nav.payroll", show: can("payroll.view") },
     { to: "/payroll-integrity", icon: "check", label: "nav.payrollIntegrity", show: can("payroll.integrity") },
@@ -139,6 +143,8 @@ export function Layout() {
     { to: "/holdings", label: "nav.holdings", show: can("weapons.view") },
     { to: "/vehicles", label: "nav.vehicles", show: can("vehicles.view") },
     { to: "/vehicle-log", label: "vlog.title", show: can("vehicles.view") },
+    { to: "/service-due", label: "nav.serviceDue", show: can("vehicles.view") },
+    { to: "/driver-auth", label: "nav.driverAuth", show: can("vehicles.view") },
     { to: "/fuel-check", label: "nav.fuelCheck", show: can("vehicles.view") },
     { to: "/convoys", label: "nav.convoys", show: can("vehicles.view") },
     { to: "/wadis", label: "nav.wadis", show: can("vehicles.view") },

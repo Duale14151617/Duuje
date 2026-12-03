@@ -25,7 +25,7 @@ from .models import ReportSchedule
 
 MANAGE = "schedules.manage"
 F = ReportSchedule.Frequency
-REPORT_KINDS = {"strength", "unit"}  # "unit" = the unit report, emailed as a PDF attachment
+REPORT_KINDS = {"strength", "unit", "digest"}  # "unit" = the unit report, emailed as a PDF attachment; "digest" = the weekly counts-only summary
 
 
 def _int(data, name, lo, hi, default):
@@ -96,7 +96,7 @@ class ReportScheduleViewSet(viewsets.GenericViewSet):
             raise field_error("frequency", "invalid", "Choose daily, weekly or monthly.")
         report = data.get("report", s.report)
         if report not in REPORT_KINDS:
-            raise field_error("report", "invalid", "Choose the strength summary or the unit report (PDF).")
+            raise field_error("report", "invalid", "Choose the strength summary, the weekly digest or the unit report (PDF).")
         s.name, s.frequency, s.org_unit, s.report = name, freq, unit, report
         s.weekday = _int(data, "weekday", 0, 6, s.weekday)
         s.day_of_month = _int(data, "day_of_month", 1, 28, s.day_of_month)

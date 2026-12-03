@@ -280,6 +280,9 @@ ISSUANCE_REF_PREFIX = os.environ.get("ISSUANCE_REF_PREFIX", "PDF")
 SCHEDULED_REPORTS_ENABLED = env_bool("SCHEDULED_REPORTS_ENABLED", True)
 # Times in a schedule ("every Monday at 07:00") are read in this zone.
 SCHEDULES_TIMEZONE = os.environ.get("SCHEDULES_TIMEZONE", "Africa/Mogadishu")
+# Retirement age used to suggest who is approaching the end of service from the date of birth on the profile. 0 (the default) means no age
+# policy has been set, so nobody is suggested from age alone; it is the institution's decision, not a value the system invents.
+RETIREMENT_AGE = int(os.environ.get("RETIREMENT_AGE", "0") or 0)
 # Optional: lets an outside scheduler call POST /api/v1/schedules/run-due/ with header X-Cron-Token (24+ characters). Unset = that URL answers 404.
 SCHEDULES_CRON_TOKEN = os.environ.get("SCHEDULES_CRON_TOKEN", "")
 

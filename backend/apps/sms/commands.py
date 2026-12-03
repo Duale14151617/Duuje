@@ -4,13 +4,15 @@ SMS is not encrypted and sender numbers can be faked, so the codes only ever car
   STR <present> <absent> <leave>   a post reports today's strength count (three numbers). Accepted only from a registered post phone.
   LEAVE <service number>           a soldier asks where their leave request stands. The answer is a status and dates only (never the reason,
                                    the approver or any note), and only when the sender's number is the one on that soldier's record.
+  HERE <code> [service number]    a person answers a recall sent from headquarters. <code> is the short code in the recall message; the service
+                                   number is needed only when a phone is shared. Counts as "a reply came from the registered number", not as proof.
   HELP                             lists the codes.
 Replies are short (one SMS) and say the same thing whether the number, the service number or the match was wrong, so the service cannot be
 used to find out who is who."""
 import re
 
 MAX_COUNT = 99999
-HELP_TEXT = "ArmyHQ SMS: STR <present> <absent> <leave> | LEAVE <service no.> | HELP"
+HELP_TEXT = "ArmyHQ SMS: STR <present> <absent> <leave> | LEAVE <service no.> | HERE <code> | HELP"
 REPLY_UNKNOWN = "Not recognised. Send HELP for the codes."
 REPLY_DENIED = "Could not complete that request."
 
@@ -36,6 +38,10 @@ def parse(body):
         if any(n > MAX_COUNT for n in nums):
             return "STR", [], "format"
         return "STR", nums, None
+    if cmd == "HERE":
+        if not args or len(args) > 2 or not re.fullmatch(r"[A-Za-z0-9]{4}", args[0]) or (len(args) == 2 and not re.fullmatch(r"[A-Za-z0-9\-]{3,32}", args[1])):
+            return "HERE", [], "format"
+        return "HERE", [args[0].upper(), args[1].upper() if len(args) == 2 else None], None
     if cmd == "LEAVE":
         if len(args) != 1 or not re.fullmatch(r"[A-Za-z0-9\-]{3,32}", args[0]):
             return "LEAVE", [], "format"

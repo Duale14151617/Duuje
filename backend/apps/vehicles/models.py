@@ -724,3 +724,51 @@ class ConvoyAlert(models.Model):
 
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("Convoy alerts are closed, not deleted.")
+
+
+class ServiceInterval(models.Model):
+    """How often vehicles of one category are due for their regular service, by distance and by time. Policy, so it is data set by
+    headquarters (vehicles.configure) and nothing is seeded: the intervals are the institution's to decide. A category with no row
+    uses the shared defaults. 0 means "do not judge by this". Changes are audited."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    category = models.OneToOneField(VehicleCategory, on_delete=models.CASCADE, related_name="service_interval")
+    every_km = models.PositiveIntegerField(default=0)
+    every_months = models.PositiveSmallIntegerField(default=0)
+    updated_by_username = models.CharField(max_length=150, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_service_intervals"
+        constraints = [
+            models.CheckConstraint(condition=Q(every_km__lte=200000), name="vehservint_km_range"),
+            models.CheckConstraint(condition=Q(every_months__lte=60), name="vehservint_months_range"),
+        ]
+
+
+class DriverAuthorisation(models.Model):
+    """Permission for one person to drive one vehicle category, until a date. A record somebody entered, never assumed: a driver with no
+    row for a category is shown as "missing". One live row per person and category; renewing edits it (the audit log keeps each change),
+    and revoking closes it with a reason. Nothing here blocks an assignment; it only flags one for a person to look at."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    personnel = models.ForeignKey("personnel.Personnel", on_delete=models.PROTECT, related_name="driver_authorisations")
+    category = models.ForeignKey(VehicleCategory, on_delete=models.PROTECT, related_name="+")
+    licence_ref = models.CharField(max_length=60, blank=True)
+    issued_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(max_length=300, blank=True)
+    created_by_username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_driver_authorisations"
+        ordering = ["personnel_id", "category_id"]
+        constraints = [
+            models.UniqueConstraint(fields=["personnel", "category"], condition=Q(revoked_at__isnull=True), name="driverauth_one_live"),
+            models.CheckConstraint(condition=Q(expires_on__isnull=True) | Q(issued_on__isnull=True) | Q(expires_on__gte=models.F("issued_on")),
+                                   name="driverauth_dates_ordered"),
+        ]

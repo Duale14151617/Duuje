@@ -19,6 +19,12 @@ import { VehicleDetail, Vehicles } from "./pages/Vehicles";
 import { Equipment, EquipmentDetail } from "./pages/Equipment";
 import { VehicleLog } from "./pages/VehicleLog";
 import { FuelCheck } from "./pages/FuelCheck";
+import { ServiceDue } from "./pages/ServiceDue";
+import { DataQuality } from "./pages/DataQuality";
+import { DriverAuth } from "./pages/DriverAuth";
+import { MorningPage } from "./pages/Morning";
+import { Qualifications } from "./pages/Qualifications";
+import { ServiceEnd } from "./pages/ServiceEnd";
 import { Convoys } from "./pages/Convoys";
 import { WadiWatch } from "./pages/WadiWatch";
 import { PayrollIntegrity } from "./pages/PayrollIntegrity";
@@ -109,6 +115,12 @@ export default function App() {
         <Route path="vehicles/:id" element={<VehicleDetail />} />
         <Route path="vehicle-log" element={<VehicleLog />} />
         <Route path="fuel-check" element={<FuelCheck />} />
+        <Route path="service-due" element={<ServiceDue />} />
+        <Route path="data-quality" element={<DataQuality />} />
+        <Route path="driver-auth" element={<DriverAuth />} />
+        <Route path="service-end" element={<ServiceEnd />} />
+        <Route path="qualifications" element={<Qualifications />} />
+        <Route path="morning" element={<MorningPage />} />
         <Route path="convoys" element={<Convoys />} />
         <Route path="wadis" element={<WadiWatch />} />
         <Route path="payroll-integrity" element={<PayrollIntegrity />} />

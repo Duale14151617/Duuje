@@ -8,18 +8,18 @@ import { formatDateTime } from "../lib/format";
 
 interface Person { id: string; full_name: string; username: string }
 interface Sched {
-  id: string; name: string; report: "strength" | "unit"; enabled: boolean; version: number; org_unit: { id: string; code: string; name_en: string; name_so: string };
+  id: string; name: string; report: "strength" | "unit" | "digest"; enabled: boolean; version: number; org_unit: { id: string; code: string; name_en: string; name_so: string };
   frequency: "daily" | "weekly" | "monthly"; weekday: number; day_of_month: number; send_hour: number; period_days: number;
   recipients: Person[]; next_run_at: string | null; last_run_at: string | null; last_status: string; last_detail: string; timezone: string;
 }
-interface Form { id: string | null; version: number; report: "strength" | "unit"; name: string; unit: string; frequency: "daily" | "weekly" | "monthly"; weekday: number; day: number; hour: number; period: number; recipients: string[] }
+interface Form { id: string | null; version: number; report: "strength" | "unit" | "digest"; name: string; unit: string; frequency: "daily" | "weekly" | "monthly"; weekday: number; day: number; hour: number; period: number; recipients: string[] }
 
 const BLANK: Form = { id: null, version: 1, report: "strength", name: "", unit: "", frequency: "weekly", weekday: 0, day: 1, hour: 7, period: 7, recipients: [] };
 
 const L = {
   en: {
     title: "Scheduled reports", subtitle: "Email a report to commanders on a timetable. Counts only: no names or service numbers.",
-    report: "What to send", repStrength: "Strength summary (text email)", repUnit: "Unit report: strength, leave, weapons, vehicles and fuel (PDF attached)",
+    report: "What to send", repStrength: "Strength summary (text email)", repDigest: "Weekly digest: strength, what is coming due, vehicle service and record quality (counts only)", repUnit: "Unit report: strength, leave, weapons, vehicles and fuel (PDF attached)",
     off: "Scheduled reports are switched off on this server.", new: "New schedule", edit: "Edit schedule", name: "Name", unit: "Area (this unit and everything below it)",
     freq: "How often", daily: "Every day", weekly: "Every week", monthly: "Every month", on: "On", at: "At (hour)", period: "Movement window (days): joined, left, promoted",
     recipients: "Recipients", noRecipients: "Choose an area first. Only people with a verified email who can view this area's personnel report are listed.",
@@ -30,7 +30,7 @@ const L = {
   },
   so: {
     title: "Warbixinno la jadwaleeyay", subtitle: "U dir warbixin taliyayaasha iimayl si joogto ah. Tiro kaliya: magac ama lambarka shaqada lagama dirayo.",
-    report: "Maxaa la diraa", repStrength: "Soo koobid xoog (iimayl qoraal ah)", repUnit: "Warbixinta cutubka: xoog, fasax, hub, gaari iyo shidaal (PDF ku lifaaqan)",
+    report: "Maxaa la diraa", repStrength: "Soo koobid xoog (iimayl qoraal ah)", repDigest: "Soo koobidda todobaadka: xoog, wixii dhawaan dhacaya, dayactirka gaarida iyo tayada diiwaanka (tiro kaliya)", repUnit: "Warbixinta cutubka: xoog, fasax, hub, gaari iyo shidaal (PDF ku lifaaqan)",
     off: "Warbixinnada la jadwaleeyay waa xiran yihiin server-kan.", new: "Jadwal cusub", edit: "Wax ka beddel jadwalka", name: "Magac", unit: "Aagga (cutubkan iyo wax kasta oo ka hooseeya)",
     freq: "Inta jeer", daily: "Maalin walba", weekly: "Toddobaad walba", monthly: "Bil walba", on: "Maalinta", at: "Saacadda", period: "Muddada dhaqdhaqaaqa (maalmo): ku biiray, ka baxay, kor loo qaaday",
     recipients: "Helayaasha", noRecipients: "Marka hore dooro aag. Waxaa la tusayaa kaliya dadka iimayl la xaqiijiyay leh oo arki kara warbixinta aagga.",
@@ -116,7 +116,7 @@ export function Schedules() {
           <form onSubmit={(e) => void save(e)}>
             <Field label={s.report}>
               <select value={form.report} onChange={(e) => patch({ report: e.target.value as Form["report"] })}>
-                <option value="strength">{s.repStrength}</option><option value="unit">{s.repUnit}</option>
+                <option value="strength">{s.repStrength}</option><option value="digest">{s.repDigest}</option><option value="unit">{s.repUnit}</option>
               </select>
             </Field>
             <Field label={s.name}><input value={form.name} maxLength={120} required onChange={(e) => patch({ name: e.target.value })} /></Field>

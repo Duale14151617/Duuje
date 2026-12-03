@@ -54,6 +54,7 @@ function NewRequest({ onDone }: { onDone: (msg: string) => void }) {
   return (
     <form className="card" onSubmit={(e) => void submit(e)}>
       <h2>{t("cr.new")}</h2>
+      {r.kind === "transfer" && (r.status === "pending" || r.status === "in_review") && typeof r.payload.personnel === "string" && <TransferHandover personnel={r.payload.personnel} />}
       <ErrorNotice error={error} />
       <Field label={t("cr.kind")}>
         <select value={kind} onChange={(e) => { setKind(e.target.value as ChangeKind); setUnit(""); setAppointment(""); setRankId(""); setNewStatus(""); }}>
@@ -293,5 +294,21 @@ export function ChangeRequests() {
         ? <BatchCard key={g.batch} batch={g.batch} items={g.items} onChanged={list.reload} />
         : <Row key={g.items[0].id} r={g.items[0]} onChanged={list.reload} />)}
     </main>
+  );
+}
+
+
+/** What is still with the person being posted (open weapon, vehicles named to them), so the approver sees it. Information only: it never blocks. */
+function TransferHandover({ personnel }: { personnel: string }) {
+  const { t } = useI18n();
+  const h = useFetch<{ weapon: number; vehicle: number; open: number }>("/service-end/handover/", { personnel });
+  if (!h.data) return null; // no access or still loading: show nothing rather than an error on someone else's review
+  return (
+    <p style={{ margin: "4px 0" }} aria-label={t("cr.handover")}>
+      <span className="muted">{t("cr.handover")}: </span>
+      {h.data.open === 0 ? <Chip tone="ok">{t("cr.handoverClear")}</Chip> : <>
+        {h.data.weapon > 0 && <Chip tone="warn">{t("cr.handoverWeapon", { n: h.data.weapon })}</Chip>}{" "}
+        {h.data.vehicle > 0 && <Chip tone="warn">{t("cr.handoverVehicle", { n: h.data.vehicle })}</Chip>}</>}
+    </p>
   );
 }

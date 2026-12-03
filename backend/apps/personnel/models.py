@@ -369,3 +369,28 @@ class TaskEvent(AppendOnlyModel):
     class Meta:
         db_table = "unit_task_events"
         ordering = ["created_at", "id"]
+
+
+class ServiceEndCase(models.Model):
+    """A person approaching the end of service: the planned date and what must be handed back first. A record only: it never changes the
+    person's status (that is still done through the normal status change). The handover checklist is read from the weapon, vehicle and
+    login records; only the final pay is confirmed by a person, with a reference. A case that is called off is withdrawn, not deleted."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    personnel = models.OneToOneField(Personnel, on_delete=models.PROTECT, related_name="service_end")
+    kind = models.CharField(max_length=12, default="retirement")  # retirement | discharge | other, checked by the service
+    planned_end_date = models.DateField()
+    reason = models.CharField(max_length=300, blank=True)
+    final_pay_confirmed_at = models.DateTimeField(null=True, blank=True)
+    final_pay_confirmed_by = models.CharField(max_length=150, blank=True)
+    final_pay_ref = models.CharField(max_length=150, blank=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    withdrawn_reason = models.CharField(max_length=300, blank=True)
+    opened_by_username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "personnel_service_end_cases"
+        ordering = ["planned_end_date", "id"]
+        indexes = [models.Index(fields=["planned_end_date"], name="svcend_planned")]

@@ -53,3 +53,49 @@ class TrainingRecord(models.Model):
                 condition=(Q(status="completed", completed_on__isnull=False) | (~Q(status="completed") & Q(completed_on__isnull=True))),
                 name="training_completed_has_date"),
         ]
+
+
+class Qualification(models.Model):
+    """A qualification that can lapse (first aid, annual weapons qualification, a medical clearance, a certificate). Headquarters' catalogue:
+    nothing is seeded. `valid_months` is the usual validity (0 = no default expiry). `required` means every serving person in scope is expected
+    to hold it, so a person without a live record shows as missing. Switched off, never deleted."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=30, unique=True)
+    name_en = models.CharField(max_length=120)
+    name_so = models.CharField(max_length=120, blank=True)
+    valid_months = models.PositiveSmallIntegerField(default=0)
+    required = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "training_qualifications"
+        ordering = ["code"]
+        constraints = [models.CheckConstraint(condition=Q(valid_months__lte=120), name="qual_valid_months_range")]
+
+
+class PersonQualification(models.Model):
+    """One person's live record for one qualification. Renewing edits it (the audit log keeps each change); revoking closes it with a reason."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    personnel = models.ForeignKey("personnel.Personnel", on_delete=models.PROTECT, related_name="qualifications")
+    qualification = models.ForeignKey(Qualification, on_delete=models.PROTECT, related_name="holders")
+    awarded_on = models.DateField()
+    expires_on = models.DateField(null=True, blank=True)
+    ref = models.CharField(max_length=80, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(max_length=300, blank=True)
+    created_by_username = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "training_person_qualifications"
+        ordering = ["personnel_id", "qualification_id"]
+        constraints = [
+            models.UniqueConstraint(fields=["personnel", "qualification"], condition=Q(revoked_at__isnull=True), name="personqual_one_live"),
+            models.CheckConstraint(condition=Q(expires_on__isnull=True) | Q(expires_on__gte=F("awarded_on")), name="personqual_dates_ordered"),
+        ]

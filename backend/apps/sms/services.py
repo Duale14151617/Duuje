@@ -10,7 +10,8 @@ from apps.personnel.models import Personnel
 from apps.personnel.services import NOT_SERVING
 
 from . import commands as cmd
-from .models import SmsMessage, SmsSender, SmsStrengthReport
+from . import recall as rc
+from .models import SmsMessage, SmsRecallRecipient, SmsSender, SmsStrengthReport
 
 PER_PHONE_PER_HOUR = 20
 STRENGTH_TOLERANCE = 1.5  # a report may be at most this many times the unit's people on the register
@@ -36,6 +37,8 @@ def handle_inbound(phone, body, provider_ref=""):
         reply, note = cmd.HELP_TEXT, ""
     elif command == "STR":
         reply, note = _strength(key, args)
+    elif command == "HERE":
+        reply, note = _here(key, args[0], args[1])
     else:
         reply, note = _leave(key, args[0])
     ok = note == ""
@@ -71,3 +74,19 @@ def _leave(key, service_number):
     rows = list(LeaveRequest.objects.filter(personnel=person, start_date__lte=today + timedelta(days=90), end_date__gte=today - timedelta(days=60))
                 .order_by("-start_date").values_list("status", "start_date", "end_date")[:3])
     return cmd.leave_reply(rows), ""
+
+
+RECALL_WINDOW_HOURS = 72  # a reply to a recall counts for this long after it was sent
+
+
+def _here(key, code, service_number):
+    """A reply to a recall. Matched to ONE person on the recall list by the number it came from; anything else gets the same generic answer."""
+    since = timezone.now() - timedelta(hours=RECALL_WINDOW_HOURS)
+    rows = list(SmsRecallRecipient.objects.select_related("personnel").filter(recall__code=code, recall__closed_at__isnull=True, recall__created_at__gte=since)
+                .exclude(send_status="no_phone"))
+    # one code is open for at most one recall at a time (the sender makes sure), so these rows belong to one recall
+    hit = rc.match_reply([{"id": r.pk, "phone": r.phone_key, "service_number": r.personnel.service_number} for r in rows], key, service_number)
+    if hit is None:
+        return cmd.REPLY_DENIED, "no match"
+    SmsRecallRecipient.objects.filter(pk=hit, replied_at__isnull=True).update(replied_at=timezone.now())
+    return "Thank you. Your reply was received.", ""

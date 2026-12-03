@@ -55,7 +55,8 @@ def eligible_recipients(unit):
 
 
 
-GROUP_PERMS = {"id_cards": "credentials.view", "vehicle_service": "vehicles.view"}
+GROUP_PERMS = {"id_cards": "credentials.view", "vehicle_service": "vehicles.view", "fitness_reviews": "fitness.view",
+               "leave_ending": "leave.view", "training_open": "training.view", "role_ends": "users.manage"}
 GROUP_TITLES = {"id_cards": "ID cards expiring within 30 days", "vehicle_service": "Vehicles due for service within 14 days"}
 
 
@@ -81,6 +82,37 @@ def today_section(s, creator, recipients):
         lines += [f"  {GROUP_TITLES[g['kind']]}: {g['count']}" for g in shown]
         lines.append("")
     return lines
+
+
+def digest_body(s, creator, recipients, data):
+    """The weekly digest: strength and movement, what is coming due, vehicle service and record quality, as counts only. A section appears
+    only when the creator AND every recipient may see that kind of information for this area, exactly as in the daily summary."""
+    from apps.dashboard.due import due_soon
+    from apps.personnel.dataquality_views import quality_result
+    from apps.personnel.serviceend_views import pipeline_result
+    from apps.training.qualification_views import currency_result
+    from apps.vehicles import servicedue
+    from apps.vehicles.driverauth_views import driver_check_result
+    from apps.vehicles.fuelcheck_views import service_due_result
+    from . import digest
+
+    everyone = [creator, *recipients]
+
+    def allowed(code):
+        return all(scope.can(u, code, unit=s.org_unit) for u in everyone)
+
+    groups = [g for g in due_soon(creator, unit=s.org_unit)["groups"] if g["count"] and allowed(GROUP_PERMS[g["kind"]])]
+    svc = service_due_result(creator, s.org_unit_id, dict(servicedue.DEFAULTS))["summary"] if allowed("vehicles.view") else {}
+    dq = quality_result(creator, s.org_unit_id)[0]["summary"] if allowed("personnel.view") else {}
+    drv = driver_check_result(creator, s.org_unit_id)["summary"] if allowed("vehicles.view") else {}
+    end = pipeline_result(creator, s.org_unit_id)["summary"] if allowed("personnel.manage") else {}
+    qcur = currency_result(creator, s.org_unit_id, show=1)["summary"] if allowed("training.view") else {}
+    base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+    return digest.compose(
+        s.name, s.org_unit.name_en, f"{data['from']} to {data['to']}", timezone.localtime(data["as_of"], tz()).strftime("%Y-%m-%d %H:%M"),
+        [digest.strength_lines(data["totals"]), digest.due_lines(groups), digest.service_lines(svc), digest.quality_lines(dq),
+         digest.driver_lines(drv), digest.service_end_lines(end), digest.qualification_lines(qcur)],
+        link=base, attention=digest.attention_count(groups, svc, dq, drv, end, qcur))
 
 
 def render(s, data, today_lines=()):
@@ -143,6 +175,8 @@ def deliver(s, *, only_to=None):
             body = (f"{s.name}\nArea: {s.org_unit.name_en}\nPeriod: {d0.isoformat()} to {d1.isoformat()}\n\n"
                     "The unit report is attached as a PDF. It holds totals only: no names, service numbers or serial numbers.\n\n"
                     "You receive this because an Army HQ administrator added you to this schedule.\n")
+        elif s.report == "digest":
+            body = digest_body(s, creator, recipients, data)
         else:
             body = render(s, data, today_section(s, creator, recipients) if s.frequency == ReportSchedule.Frequency.DAILY else ())
         prefix = getattr(settings, "ISSUANCE_REF_PREFIX", "PHQ")
