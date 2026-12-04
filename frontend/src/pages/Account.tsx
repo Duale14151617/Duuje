@@ -14,10 +14,12 @@ import { Avatar } from "../components/Avatar";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { Chip, ErrorNotice, Field, Notice } from "../components/ui";
 import { useI18n } from "../i18n";
+import { useSignOut } from "../offline/OutboxBar";
 
 /** The signed-in user's own account. For now: confirm the email address with a code, which is what unlocks "Forgot your password?". */
 export function Account() {
-  const { me, reload, can, logout } = useAuth();
+  const { me, reload, can } = useAuth();
+  const signOut = useSignOut();
   const canSetPicture = can("users.manage"); // HQ administrators and super administrators; the server enforces who may change whose
   const { t } = useI18n();
   const current = me?.email ?? "";
@@ -65,7 +67,7 @@ export function Account() {
               {current && (verified ? <Chip tone="ok">{t("account.verified")}</Chip> : <Chip tone="warn">{t("account.notVerified")}</Chip>)}
             </p>
           </div>
-          <button type="button" className="secondary" onClick={() => void logout()}>{t("common.signOut")}</button>
+          <button type="button" className="secondary" onClick={() => void signOut()}>{t("common.signOut")}</button>
         </div>
         {canSetPicture && me && <div className="mt-1"><AvatarEditor userId={me.id} onChanged={() => void reload()} /></div>}
         {!canSetPicture && <p className="muted" style={{ marginBottom: 0 }}>{t("account.pictureAdminOnly")}</p>}

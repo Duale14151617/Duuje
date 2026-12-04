@@ -22,6 +22,7 @@ import { FuelCheck } from "./pages/FuelCheck";
 import { ServiceDue } from "./pages/ServiceDue";
 import { DataQuality } from "./pages/DataQuality";
 import { DriverAuth } from "./pages/DriverAuth";
+import { Incidents } from "./pages/Incidents";
 import { MorningPage } from "./pages/Morning";
 import { Qualifications } from "./pages/Qualifications";
 import { ServiceEnd } from "./pages/ServiceEnd";
@@ -118,6 +119,7 @@ export default function App() {
         <Route path="service-due" element={<ServiceDue />} />
         <Route path="data-quality" element={<DataQuality />} />
         <Route path="driver-auth" element={<DriverAuth />} />
+        <Route path="incidents" element={<Incidents />} />
         <Route path="service-end" element={<ServiceEnd />} />
         <Route path="qualifications" element={<Qualifications />} />
         <Route path="morning" element={<MorningPage />} />

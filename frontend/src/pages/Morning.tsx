@@ -9,7 +9,7 @@ import { formatDateTime } from "../lib/format";
 interface Sections {
   attendance: { serving: number; present: number; absent: number; on_leave: number; not_recorded: number } | null;
   due: { kind: string; count: number; link: string }[];
-  vehicles: { service: { overdue: number; due_soon: number }; drivers: { flagged: number } } | null;
+  vehicles: { service: { overdue: number; due_soon: number }; drivers: { flagged: number }; incidents?: { open: number; serious_open: number } } | null;
   people: {
     qualifications?: { expired: number; revoked: number; missing: number; expiring: number };
     service_end?: { overdue: number; soon: number; items_open: number };
@@ -63,11 +63,12 @@ export function MorningPage() {
           {s!.due.map((g) => <Line key={g.kind} label={t(`mor.due.${g.kind}` as Key)} n={g.count} to={g.link} />)}
         </Card>
       )}
-      {s?.vehicles && (s.vehicles.service.overdue + s.vehicles.service.due_soon + s.vehicles.drivers.flagged) > 0 && (
+      {s?.vehicles && (s.vehicles.service.overdue + s.vehicles.service.due_soon + s.vehicles.drivers.flagged + (s.vehicles.incidents?.open ?? 0)) > 0 && (
         <Card title={t("mor.vehicles")}>
           <Line label={t("mor.svcOverdue")} n={s.vehicles.service.overdue} tone="bad" to="/service-due" />
           <Line label={t("mor.svcSoon")} n={s.vehicles.service.due_soon} to="/service-due" />
           <Line label={t("mor.driversFlagged")} n={s.vehicles.drivers.flagged} tone="bad" to="/driver-auth" />
+          <Line label={t("mor.incidentsOpen")} n={s.vehicles.incidents?.open ?? 0} tone={(s.vehicles.incidents?.serious_open ?? 0) > 0 ? "bad" : undefined} to="/incidents" />
         </Card>
       )}
       {s?.people && ((q ? q.expired + q.revoked + q.missing + q.expiring : 0) + (e ? e.overdue + e.soon + e.items_open : 0) + (rq?.with_issues ?? 0)) > 0 && (

@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useFetch } from "../api/useFetch";
 import { Chip, ErrorNotice, Field, Notice, useErrorText, Loading } from "../components/ui";
 import { UnitPicker } from "../components/UnitPicker";
+import { sendOrQueue } from "../offline/outbox";
 import { useI18n, type Key } from "../i18n";
 
 interface Reason { code: string; name_en: string; name_so: string; requires_document: boolean }
@@ -48,7 +49,9 @@ export function Attendance() {
 
 function Roll({ unit, canRecord }: { unit: string; canRecord: boolean }) {
   const { t, name } = useI18n();
+  const { me } = useAuth();
   const errText = useErrorText();
+  const [queued, setQueued] = useState(false);
   const [day, setDay] = useState(today());
   const roll = useFetch<{ results: RollRow[] }>("/attendance/roll/", { org_unit: unit, date: day });
   const reasons = useFetch<{ results: Reason[] }>("/attendance/reasons/");
@@ -67,8 +70,10 @@ function Roll({ unit, canRecord }: { unit: string; canRecord: boolean }) {
   async function save() {
     setBusy(true); setError(null); setRowErrors([]); setSaved(null);
     try {
-      const r = await api<{ saved: number }>("/attendance/record/", { method: "POST", body: { org_unit: unit, date: day, entries } });
-      setSaved(r.saved); setDraft({}); roll.reload();
+      setQueued(false);
+      const r = await sendOrQueue<{ saved: number }>(me?.username ?? "", { kind: "attendance", label: t("off.label.attendance", { date: day, n: entries.length }),
+        path: "/attendance/record/", body: { org_unit: unit, date: day, entries } });
+      if (r.queued) { setQueued(true); setDraft({}); } else { setSaved(r.data.saved); setDraft({}); roll.reload(); }
     } catch (err) {
       setError(err);
       if (err instanceof ApiError) setRowErrors(((err.body as unknown as { rows?: { index: number; code: string }[] })?.rows) ?? []);
@@ -89,6 +94,7 @@ function Roll({ unit, canRecord }: { unit: string; canRecord: boolean }) {
       <ErrorNotice error={error ?? roll.error} />
       {roll.loading && !roll.data ? <Loading /> : null}
       {saved !== null && <Notice>{t("att.saved", { n: saved })}</Notice>}
+      {queued && <Notice kind="warn">{t("off.queuedAttendance")}</Notice>}
       {rowErrors.length > 0 && (
         <ul className="list">{rowErrors.map((e, i) => <li key={i} className="item">{entries[e.index] ? rows.find((r) => r.id === entries[e.index].personnel)?.full_name : e.index}: {problemText(e.code)}</li>)}</ul>
       )}

@@ -772,3 +772,41 @@ class DriverAuthorisation(models.Model):
             models.CheckConstraint(condition=Q(expires_on__isnull=True) | Q(issued_on__isnull=True) | Q(expires_on__gte=models.F("issued_on")),
                                    name="driverauth_dates_ordered"),
         ]
+
+
+class VehicleIncident(models.Model):
+    """An accident, breakdown or damage report against a vehicle (and, if known, the driver). Never deleted; moves reported -> assessed -> closed.
+
+    `client_id` is made by the device that took the report, so a report sent twice after a dropped connection is stored once.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    client_id = models.UUIDField(unique=True)
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="incidents")
+    driver = models.ForeignKey("personnel.Personnel", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    occurred_at = models.DateTimeField()
+    kind = models.CharField(max_length=10)
+    severity = models.CharField(max_length=10)
+    description = models.CharField(max_length=1000)
+    location = models.CharField(max_length=200, blank=True)
+    injuries = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, default="reported")
+    maintenance = models.ForeignKey(MaintenanceRecord, null=True, blank=True, on_delete=models.PROTECT, related_name="incidents")
+    reported_by_username = models.CharField(max_length=150, blank=True)
+    assessed_by_username = models.CharField(max_length=150, blank=True)
+    assessed_note = models.CharField(max_length=1000, blank=True)
+    assessed_at = models.DateTimeField(null=True, blank=True)
+    closed_by_username = models.CharField(max_length=150, blank=True)
+    closed_note = models.CharField(max_length=1000, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vehicle_incidents"
+        ordering = ["-occurred_at", "-created_at"]
+        indexes = [models.Index(fields=["vehicle", "-occurred_at"], name="vehinc_vehicle_idx"),
+                   models.Index(fields=["status", "-occurred_at"], name="vehinc_status_idx")]
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Incident reports cannot be deleted.")

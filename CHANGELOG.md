@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Vehicle incident log** (migration `vehicles/0018_vehicle_incidents`; reported, assessed, closed; reporter cannot assess; repeat counts; shown on the morning page) and **saving through a dropped connection** for the attendance roll and incident reports (browser-side outbox, expires after 72 hours, removed on sign-out; no service-worker caching added). See sections 18 and 19 of `docs/FIELD_OPERATIONS_FEATURES.md`.
 - **Morning page** (one unit on one screen, assembled from the existing rules) and a read-only **handover check on transfer requests** (open weapon and vehicles still with the person). No migrations, no new permissions. See `docs/FIELD_OPERATIONS_FEATURES.md`, sections 16 and 17.
 - **Unit recall by SMS** (migration `sms/0002_recalls`; new reply code `HERE <code>`; refused unless outgoing SMS is set up) and **qualification currency** (migration `training/0002_qualifications`; catalogue, per-person expiry, report). Both feed the weekly digest where relevant. No new permissions. See `docs/FIELD_OPERATIONS_FEATURES.md`, sections 14 and 15.
 - **Driver licences and authorisation** (migration `vehicles/0017_driver_authorisations`) and a **retirement and service-end pipeline** with a handover checklist (migration `personnel/0013_service_end_cases`; optional `RETIREMENT_AGE` setting). Both feed the weekly digest. No new permissions. See `docs/FIELD_OPERATIONS_FEATURES.md`, sections 12 and 13.

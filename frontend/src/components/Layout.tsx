@@ -13,6 +13,7 @@ import { StepUpDialog } from "./StepUpDialog";
 import { Icon, type IconName } from "./Icon";
 import { useMedia } from "./useMedia";
 import { InstallButton } from "../pwa/install";
+import { OutboxBar, useSignOut } from "../offline/OutboxBar";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { exportStamp, setExportStamp } from "../lib/exportStamp";
 
@@ -28,7 +29,7 @@ type Hub = { id: string; navTo: string; label: Key; icon: IconName; tabs: HubTab
 const SUB_HUBS: { id: string; label: Key; tabs: string[] }[] = [
   { id: "ammunition", label: "nav.hub.ammunition", tabs: ["/ammunition", "/accountability", "/ammo-control"] },
   { id: "weapons", label: "nav.hub.weapons", tabs: ["/weapons", "/inventories", "/holdings"] },
-  { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
+  { id: "vehicles", label: "nav.vehicles", tabs: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/incidents", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
 ];
 
 /** Pages that hold pay, weapons, medical, identity or account data get the stricter marking. */
@@ -46,7 +47,8 @@ const NAV_SECTIONS: { key: string; title?: Key; to: string[] }[] = [
 ];
 
 export function Layout() {
-  const { me, can, logout } = useAuth();
+  const { me, can } = useAuth();
+  const signOut = useSignOut();
   const { t, lang, setLang, name } = useI18n();
 
   const location = useLocation();
@@ -93,7 +95,7 @@ export function Layout() {
     ] },
     { id: "logistics", navTo: "/logistics", label: "nav.logistics", icon: "box", tabs: [
       { to: "/logistics", label: "nav.tab.allStock", show: logisticsAny },
-      { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
+      { to: "/vehicles", go: can("vehicles.view") ? "/vehicles" : "/equipment", label: "nav.vehicles", show: ["vehicles.view", "weapons.view", "equipment.manage"].some(can), match: ["/vehicles", "/vehicle-log", "/service-due", "/driver-auth", "/incidents", "/fuel-check", "/convoys", "/wadis", "/equipment"] },
       { to: "/weapons", label: "nav.hub.weapons", show: can("weapons.view"), match: ["/weapons", "/inventories", "/holdings"] },
       { to: "/ammunition", go: can("logistics.restricted") ? "/ammunition" : "/accountability", label: "nav.hub.ammunition", show: can("logistics.restricted") || can("weapons.view"), match: ["/ammunition", "/accountability", "/ammo-control"] },
       { to: "/stocktake", label: "nav.stocktake", show: can("logistics.view") || can("logistics.restricted") },
@@ -145,6 +147,7 @@ export function Layout() {
     { to: "/vehicle-log", label: "vlog.title", show: can("vehicles.view") },
     { to: "/service-due", label: "nav.serviceDue", show: can("vehicles.view") },
     { to: "/driver-auth", label: "nav.driverAuth", show: can("vehicles.view") },
+    { to: "/incidents", label: "nav.incidents", show: can("vehicles.view") },
     { to: "/fuel-check", label: "nav.fuelCheck", show: can("vehicles.view") },
     { to: "/convoys", label: "nav.convoys", show: can("vehicles.view") },
     { to: "/wadis", label: "nav.wadis", show: can("vehicles.view") },
@@ -261,7 +264,7 @@ export function Layout() {
           <ThemeToggle />
           <button onClick={() => void switchLang()} lang={lang === "en" ? "so" : "en"}>{t("lang.other")}</button>
           <Link className="icon-btn" to="/account" aria-label={t("nav.account")} title={t("nav.account")}><Avatar size={28} /></Link>
-          <button className="icon-btn" onClick={() => void logout()} aria-label={t("common.signOut")} title={t("common.signOut")}><Icon name="logout" size={18} /></button>
+          <button className="icon-btn" onClick={() => void signOut()} aria-label={t("common.signOut")} title={t("common.signOut")}><Icon name="logout" size={18} /></button>
         </div>
       </header>
       {import.meta.env.VITE_PREVIEW === "1" && <div className="preview-banner" role="note">{t("preview.banner")}</div>}
@@ -359,6 +362,7 @@ export function Layout() {
         )}
         <PasswordPrompt />
         <MfaPrompt />
+        <OutboxBar />
         <Outlet />
         </CrumbProvider>
       </main>

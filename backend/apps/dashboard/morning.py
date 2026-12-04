@@ -34,7 +34,9 @@ def _vehicles(user, unit):
     from apps.vehicles import servicedue
     from apps.vehicles.driverauth_views import driver_check_result
     from apps.vehicles.fuelcheck_views import service_due_result
-    return {"service": service_due_result(user, unit.pk, dict(servicedue.DEFAULTS))["summary"], "drivers": driver_check_result(user, unit.pk)["summary"]}
+    from apps.vehicles.incident_views import incident_summary
+    return {"service": service_due_result(user, unit.pk, dict(servicedue.DEFAULTS))["summary"], "drivers": driver_check_result(user, unit.pk)["summary"],
+            "incidents": incident_summary(user, unit)}
 
 
 def _people(user, unit):

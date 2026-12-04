@@ -45,6 +45,7 @@ from apps.sms.views import InboundView as SmsInboundView, SmsViewSet
 from apps.personnel.serviceend_views import ServiceEndViewSet
 from apps.vehicles.convoys import ConvoyViewSet
 from apps.vehicles.driverauth_views import DriverAuthViewSet
+from apps.vehicles.incident_views import IncidentViewSet
 from apps.personnel.dataquality_views import DataQualityViewSet
 from apps.vehicles.fuelcheck_views import VehicleInsightViewSet
 from apps.vehicles.wadis import WadiViewSet
@@ -75,6 +76,7 @@ router.register("wadis", WadiViewSet, basename="wadis")  # flood warnings and th
 router.register("convoys", ConvoyViewSet, basename="convoys")
 router.register("service-end", ServiceEndViewSet, basename="service-end")
 router.register("driver-authorisations", DriverAuthViewSet, basename="driver-authorisations")
+router.register("vehicle-incidents", IncidentViewSet, basename="vehicle-incidents")
 router.register("payroll-integrity", IntegrityViewSet, basename="payroll-integrity")  # review-only flags, policy-gated
 router.register("sms", SmsViewSet, basename="sms")
 router.register("stocktakes", StocktakeViewSet, basename="stocktakes")
